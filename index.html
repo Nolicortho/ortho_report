@@ -1,37 +1,45 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <!-- 只允許連回這個網站自己：瀏覽器會擋下把病人資料送到其他網站的連線 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>矯正報告</title>
+<title data-en="Orthodontic Report" data-zh="矯正報告">Orthodontic Report</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div id="intro"><i></i><p>矯正報告</p></div>
+<!-- 文字有兩份：data-en 是英文、data-zh 是中文，由 i18n.js 切換 -->
+<div id="intro"><i></i><p data-en="Orthodontic Report" data-zh="矯正報告">Orthodontic Report</p></div>
 <header id="bar">
-  <b class="brand">矯正報告</b>
+  <img class="bar-logo" src="assets/logo.webp" alt="">
+  <b class="brand" data-en="Orthodontic Report" data-zh="矯正報告">Orthodontic Report</b>
   <span id="who"></span>
   <nav id="tabs"></nav>
   <span class="sp"></span>
-  <button id="btnPack" title="把這位病人的 JSON 和口掃模型合併成一個檔案，放 OneDrive 用">打包檔案</button>
-  <button id="btnFull">全螢幕</button>
-  <button id="btnEnd" title="關閉這位病人，清掉畫面和記憶體裡的資料">結束</button>
+  <button id="btnPack" class="quiet" data-en="Pack (.nolic)" data-zh="打包檔案" data-en-title="Save this patient’s photos, analysis and models as one encrypted file for OneDrive" data-zh-title="把這位病人的 JSON 和口掃模型合併成一個檔案，放 OneDrive 用">Pack (.nolic)</button>
+  <button id="btnFull" class="quiet" data-en="Fullscreen" data-zh="全螢幕">Fullscreen</button>
+  <button id="btnEnd" class="quiet" data-en="Close Case" data-zh="結束" data-en-title="Close this patient and clear the data from memory" data-zh-title="關閉這位病人，清掉畫面和記憶體裡的資料">Close Case</button>
+  <button id="btnLang" class="quiet" data-en="中文" data-zh="EN" data-en-title="切換成中文" data-zh-title="Switch to English">中文</button>
 </header>
 
 <main>
   <section id="home">
     <img class="logo" src="assets/logo.webp" alt="Nolic orthodontics" width="904" height="755">
     <div id="drop">
-      <h1>把病人檔案拖進來</h1>
-      <p>可以拖：診斷 JSON、口掃 STL、打包檔（.nolic），或整個病人資料夾</p>
-      <button id="pick" class="primary">選擇檔案</button>
+      <h1 data-en="Drop Patient Files Here" data-zh="把病人檔案拖進來">Drop Patient Files Here</h1>
+      <ul class="chips">
+        <li data-en="Diagnosis JSON" data-zh="診斷 JSON">Diagnosis JSON</li>
+        <li data-en="STL scans" data-zh="口掃 STL">STL scans</li>
+        <li data-en=".nolic pack" data-zh=".nolic 打包檔">.nolic pack</li>
+        <li data-en="Whole patient folder" data-zh="整個病人資料夾">Whole patient folder</li>
+      </ul>
+      <button id="pick" class="primary" data-en="Select Files" data-zh="選擇檔案">Select Files</button>
       <input id="file" type="file" multiple accept=".json,.stl,.nolic" hidden>
       <p id="msg" role="status"></p>
     </div>
-    <p class="note">檔案只在這台電腦的瀏覽器裡打開，不會上傳。</p>
+    <p class="note" data-en="Files stay locally in this browser — never uploaded." data-zh="檔案只在這台電腦的瀏覽器裡打開，不會上傳。">Files stay locally in this browser — never uploaded.</p>
   </section>
   <section id="photos" hidden></section>
   <section id="tool" hidden></section>
@@ -39,9 +47,11 @@
 </main>
 
 <dialog id="dlg"></dialog>
+<script src="i18n.js"></script>
 <script src="intro.js"></script>
 <script src="modules.js"></script>
 <script src="shared/manifest.js"></script>
+<script src="xray.js"></script>
 <script src="pack.js"></script>
 <script src="photos.js"></script>
 <script src="app.js"></script>

@@ -21,3 +21,17 @@ window.SHARED_MODULES = [
     "v": "883f9466c3"
   }
 ];
+window.SHARED_XRAY = [
+  {
+    "file": "pano_chart_v3.js",
+    "v": "74d0862b6f"
+  },
+  {
+    "file": "formula_v2.js",
+    "v": "cb997c0728"
+  },
+  {
+    "file": "xray_data.js",
+    "v": "9d7a164539"
+  }
+];

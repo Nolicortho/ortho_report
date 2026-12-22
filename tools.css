@@ -2,6 +2,7 @@
 html,body{height:100%;margin:0;background:#0c0b0a;color:#f0ebe1;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;overflow:hidden}
 #wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;color:#a89f8f}
 canvas{touch-action:none}
+input{accent-color:#d9bd7c}
 /* 配色和外框一致 */
 body :is(#faceTool,#simTool,#btTool){background:#0c0b0a;color:#f0ebe1;font-size:15px}
 body :is(#faceTool,#simTool,#btTool) .side{width:360px;background:#151310;border-left:1px solid #2e2920}

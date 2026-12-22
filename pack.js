@@ -63,6 +63,7 @@
     const i = data.inputs || {};
     return {
       images: data.images, face: data.face, sim: data.sim, ceph: data.ceph, bolton: data.bolton, vto: data.vto,
+      pano: data.pano, findings: XrayInfo.collect(data),   // 環口、側顱 X 光的診斷和數據（只挑需要的幾項，不會放整份診斷）
       inputs: { f_name: i.f_name, f_age: i.f_age, f_sex: i.f_sex, f_sheet: i.f_sheet },
     };
   }
@@ -90,7 +91,7 @@
 
   function inspect(buf) {
     const b = new Uint8Array(buf);
-    if (b.length < HEAD || dec.decode(b.slice(0, 6)) !== MAGIC) throw new Error('這不是矯正報告的打包檔。');
+    if (b.length < HEAD || dec.decode(b.slice(0, 6)) !== MAGIC) throw new Error(I18N.t(['This is not an Orthodontic Report pack.', '這不是矯正報告的打包檔。']));
     return { encrypted: b[6] === 1 };
   }
 
@@ -101,7 +102,7 @@
       const key = await keyOf(password || '', top.slice(8, 24));
       try {
         body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: top.slice(24, 36), additionalData: top }, key, body));
-      } catch (e) { throw new Error('密碼不對，或檔案損壞。'); }
+      } catch (e) { throw new Error(I18N.t(['Wrong password, or the file is damaged.', '密碼不對，或檔案損壞。'])); }
     }
     const raw = await pipe(body, new DecompressionStream('gzip'));
     const hl = new DataView(raw.buffer).getUint32(0, true), head = JSON.parse(dec.decode(raw.slice(4, 4 + hl)));

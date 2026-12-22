@@ -3,7 +3,7 @@
    ・資料來自外層（parent.REPORT.current），只在記憶體裡。
    ・只給看，不給改：拖曳只會移動畫面，不會動到分析的點；修改用的按鈕由 tools.css 藏起來。 */
 (function () {
-  const R = parent.REPORT, C = R.current;
+  const R = parent.REPORT, I = parent.I18N, C = R.current;
   if (!C) return;
   const D = C.data, clone = o => JSON.parse(JSON.stringify(o));
 
@@ -12,13 +12,14 @@
   window.WS_P = 'report';
   window.LS_KEY = 'report';
   window.CephTool = { state: D.ceph || {} };        // 側面照的 mm 換算會用到 Ceph 的點
-  window.toast = t => R.notice('訊息', t);
-  window.alert = t => { R.notice('訊息', String(t)); };
+  const tell = t => R.notice(['Message', '訊息'], [ToolsI18N.english(String(t)), String(t)]);
+  window.toast = tell;
+  window.alert = t => { tell(t); };
   document.getElementById('f_age').value = D.inputs.f_age || '';
   document.getElementById('f_sex').value = D.inputs.f_sex || '';
 
-  // ---------- 暫存改放記憶體：診所電腦不留病人資料。只有「比例設定」（沒有病人資料）會存在瀏覽器 ----------
-  const KEEP = ['simRatios'], mem = new Map();
+  // ---------- 暫存改放記憶體：診所電腦不留病人資料。只有「比例設定」和語言（沒有病人資料）會存在瀏覽器 ----------
+  const KEEP = ['simRatios', 'reportLang'], mem = new Map();
   let disk = null;
   try { disk = window.localStorage; } catch (e) { /* 瀏覽器不給存就算了 */ }
   const bolton = D.bolton && clone(D.bolton);
@@ -51,15 +52,15 @@
       a.href = href; a.download = u.searchParams.get('name') || 'image.png'; a.click(); setTimeout(() => URL.revokeObjectURL(href), 60000);
       return json({ ok: true });
     }
-    if (u.pathname === '/api/face/auto') return json({ error: '矯正報告程式沒有 AI 定點，請在 ortho_suite 點好再儲存病例' });
-    return json({ error: '矯正報告程式沒有這個功能' });
+    if (u.pathname === '/api/face/auto') return json({ error: I.t(['AI landmarks are not available here. Please use ortho_suite.', '矯正報告程式沒有 AI 定點，請在 ortho_suite 點好再儲存病例']) });
+    return json({ error: I.t(['This function is not available here.', '矯正報告程式沒有這個功能']) });
   };
 
   // ---------- 只看不改 ----------
   const btn = e => {                                  // 把左鍵換成中鍵：工具只會移動畫面，不會放點、拖點
     if (!e.target.closest) return e.button;
     if (e.target.closest('#faceTool .cv')) return 1;
-    if (e.target.closest('#btTool .cv') && e.button === 0 && window.BoltonTool.state.mode !== 'view') return 1;
+    if (e.target.closest('#btTool .cv') && e.button === 0 && window.BoltonTool?.state?.mode !== 'view') return 1;
     return e.button;
   };
   const copy = (type, e, button) => new MouseEvent(type, {
@@ -114,7 +115,7 @@
   // ---------- 載入模組、打開 ----------
   const script = src => new Promise((ok, no) => {
     const s = document.createElement('script');
-    s.src = src; s.onload = ok; s.onerror = () => no(new Error('載入失敗：' + src)); document.body.append(s);
+    s.src = src; s.onload = ok; s.onerror = () => no(new Error(I.t(['Could not load: ', '載入失敗：']) + src)); document.body.append(s);
   });
   function linesOnly() {                              // 畫面只留線條和數字：不畫定點的圓點、代號
     const P = CanvasRenderingContext2D.prototype, arc = P.arc, fillText = P.fillText;
@@ -124,11 +125,14 @@
     const Ball = THREE.SphereGeometry;
     THREE.SphereGeometry = class extends Ball { constructor() { super(0.0001, 3, 2); } };
   }
-  const rows = v => window.FaceTool.calc(v).R.length > 0;
+  const rows = v => (window.FaceTool?.calc?.(v)?.R?.length || 0) > 0;
   const faceView = () => ['front', 'smile', 'side'].find(rows) || 'front';
   function marks() {                                  // 還沒分析好的項目不顯示分頁，免得把沒確認過的 AI 預估當成結果
-    const S = window.BoltonTool.state, T = window.BoltonCore.TEETH, oj = S.ojob;
-    const full = a => T[a].every(t => S[a].missing[t] || S[a].manual[t] > 0 || (S[a].pts[t + 'm'] && S[a].pts[t + 'd']));
+    const S = window.BoltonTool?.state || {}, T = window.BoltonCore?.TEETH || { upper: [], lower: [] }, oj = S.ojob || {};
+    const full = a => {                               // 舊病例可能缺少某些欄位
+      const { missing = {}, manual = {}, pts = {} } = S[a] || {};
+      return T[a].length > 0 && T[a].every(t => missing[t] || manual[t] > 0 || (pts[t + 'm'] && pts[t + 'd']));
+    };
     const p = oj.plane || {}, plane = p.S16 && p.S26 && p.SI, done = s => s && s.U && s.L;
     const hide = { front: !rows('front'), smile: !rows('smile'), side: !rows('side'),
       bolton: !(full('upper') && full('lower')), cos: !full('lower'), oj: !(plane && (done(oj.R) || done(oj.L))) };
@@ -137,10 +141,16 @@
   function open(m) {
     parent.REPORT_MODULES.forEach(x => { const e = x.root && document.querySelector(x.root); if (e) e.style.display = 'none'; });
     const tool = window[m.global];
-    if (!tool) return R.notice(m.name, '這個功能沒有載入成功，請重新整理網頁再試一次。');
+    if (!tool) return R.notice(m.name, ['This part did not load. Please refresh the page and try again.', '這個功能沒有載入成功，請重新整理網頁再試一次。']);
     m.open(tool, C, window.ReportHost);
   }
 
+  function relang() {                                 // 切換語言：文字換掉、圖重畫，縮放和模擬的數字都不變
+    document.documentElement.lang = I.lang === 'en' ? 'en' : 'zh-Hant';
+    ToolsI18N.use(I.lang); window.dispatchEvent(new Event('resize'));
+  }
+
+  document.getElementById('wait').textContent = I.t(['Loading…', '載入中…']);
   (async () => {
     for (const x of window.SHARED_MODULES) await script('shared/' + x.file + '?v=' + x.v);
     for (const m of parent.REPORT_MODULES) if (m.file) await script(m.file);
@@ -150,8 +160,9 @@
       Object.assign(window.FaceTool.state, facePts); facePts = null; window.dispatchEvent(new Event('resize'));
     });
     R.dropZone(window);
-    window.ReportHost = { open, faceView };
+    window.ReportHost = { open, faceView, relang };
+    relang();
     document.getElementById('wait').remove();
     R.ready();
-  })().catch(e => { document.getElementById('wait').textContent = e.message + '，請重新整理網頁。'; });
+  })().catch(e => { document.getElementById('wait').textContent = e.message + I.t(['. Please refresh the page.', '，請重新整理網頁。']); });
 })();

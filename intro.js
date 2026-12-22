@@ -45,5 +45,14 @@
     ['pointerdown', 'keydown', 'dragenter'].forEach(t => window.removeEventListener(t, leave, true));
   }
   ['pointerdown', 'keydown', 'dragenter'].forEach(t => window.addEventListener(t, leave, true));
-  setTimeout(leave, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 4100);
+  // 等 LOGO 圖片載入好才開始畫（最多等 0.6 秒），第一次開網頁時線條和圖片才會同步
+  let playing = false;
+  function play() {
+    if (playing) return;
+    playing = true; box.classList.add('play');
+    setTimeout(leave, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 4100);
+  }
+  const logo = new Image();
+  logo.onload = play; logo.src = 'assets/logo.webp';
+  setTimeout(play, 600);
 })();
