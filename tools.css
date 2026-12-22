@@ -1,17 +1,39 @@
-html,body{height:100%;margin:0;background:#111827;color:#e5e7eb;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;overflow:hidden}
-#wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;color:#9ca3af}
+/* 這裡只給看，不給改：分析工具只留線條、數據和切換按鈕。要改點位請回 ortho_suite。 */
+html,body{height:100%;margin:0;background:#0c0b0a;color:#f0ebe1;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;overflow:hidden}
+#wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;color:#a89f8f}
 canvas{touch-action:none}
-/* 關閉、填入 Diagnosis 在這裡用不到（用上方分頁切換） */
-#ftClose,#ftFill,#smClose,#btClose,#btFill{display:none!important}
-/* 展示模式：只留給病人看的部分 */
-.present #faceTool #ftMag,.present #faceTool #ftTip,.present #faceTool #ftList,.present #faceTool #ftIpd,.present #faceTool #ftAIs,
-.present #faceTool div:has(>#ftAI),.present #faceTool div:has(>#ftPrev),
-.present #simTool #smRe,.present #simTool #smSave,.present #simTool details,
-.present #btTool :is(#btAI,#btPrev,#btNext,#btDel,#btUndo,#btClr,#btCosAI,#btFlip,#btArcR,#btArcP,#btIns,#ojAI,#ojClr,#ojDef,#ojPClr,#ojBack),
-.present #btTool .cv>div:last-child,
-.present #btTool :is([data-rot],[data-tilt],[data-ap]),
-.present #btTool label:has(#btLink){display:none!important}
-.present #btSc :is(input[type=number],input[data-mi]){pointer-events:none;opacity:.6}
-.present #faceTool .cv,.present #faceTool canvas{cursor:grab}
-/* 還沒點好的項目不給病人看，避免把沒確認過的 AI 預估當成結果 */
-.present.no-bolton [data-m=bolton],.present.no-cos [data-m=cos],.present.no-oj [data-m=ojob]{display:none}
+/* 配色和外框一致 */
+body :is(#faceTool,#simTool,#btTool){background:#0c0b0a;color:#f0ebe1;font-size:15px}
+body :is(#faceTool,#simTool,#btTool) .side{width:360px;background:#151310;border-left:1px solid #2e2920}
+body #simTool .side{width:400px}
+body :is(#faceTool,#simTool,#btTool) .hd{display:none}
+body :is(#faceTool,#simTool,#btTool) button{background:#24201a;color:#f0ebe1;border:1px solid #2e2920;font-size:14px}
+body :is(#faceTool,#simTool,#btTool) button.on{background:#d9bd7c;border-color:#d9bd7c;color:#15110a}
+body :is(#faceTool,#simTool,#btTool) .sc{padding:12px 18px}
+body :is(#faceTool,#simTool,#btTool) td{border-bottom-color:#2e2920;padding:7px 4px}
+body :is(#faceTool,#simTool,#btTool) h4{color:#d9bd7c;font-size:15px;margin:16px 0 4px}
+body :is(#faceTool,#simTool,#btTool) .tip{background:none;padding:0;color:#a89f8f}
+body #btTool tr.on td{background:none}
+/* 外觀分析 */
+#faceTool .cv,#faceTool .cv canvas{cursor:grab!important}
+#ftMag,#ftTip,#ftList,#ftIpd,#ftGrid,#ftGridOpt,#faceTool div:has(>#ftAI),#faceTool div:has(>#ftPrev),#faceTool div:has(>#ftB){display:none!important}
+.no-front #faceTool [data-v=front],.no-smile #faceTool [data-v=smile],.no-side #faceTool [data-v=side]{display:none}
+/* 側貌模擬 */
+#smRe,#smSave,#simTool details{display:none!important}
+/* 模型：右側面板先全部藏起來，再放回結果 */
+#btGrid,#btIns,#btFlip,#btTool .cv>div:last-child{display:none!important}
+#btSc>*{display:none!important}
+#btSc>div:has(>#btOp),#btSc>div:has(>.big){display:block!important}
+#btSc>div:has(>[data-a]),#btSc>div:has(>[data-sd]){display:flex!important}
+#btSc>table{display:table!important}
+#btSc>h4,#btSc>h4+table+div,#btSc>h4+table+div+div:not(.tip):not(:has(button)){display:block!important}
+#btSc td:has(>input),#btSc table:has(input) tr:first-child td:nth-child(n+3){display:none}
+/* 沒有做 Space analysis 時，不顯示空的表 */
+#btSc>h4:has(+div>#btArc:not(.on)),#btSc>div:has(>#btArc:not(.on))+table{display:none!important}
+#btSc .big{color:#d9bd7c}
+.no-bolton [data-m=bolton],.no-cos [data-m=cos],.no-oj [data-m=ojob]{display:none}
+/* 原本的數字顏色是給白底用的，黑底改亮一點 */
+#faceTool td[style*="#6b7280"]{color:#f0ebe1!important}
+#faceTool td[style*="#dc2626"]{color:#ff7b70!important}
+#faceTool td[style*="#16a34a"]{color:#6fd08c!important}
+#faceTool td[style*="#9ca3af"]{color:#a89f8f!important;font-size:12px!important}

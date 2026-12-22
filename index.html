@@ -6,16 +6,16 @@
 <meta name="robots" content="noindex,nofollow">
 <!-- 只允許連回這個網站自己：瀏覽器會擋下把病人資料送到其他網站的連線 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>聽報告</title>
+<title>矯正報告</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<div id="intro"><i></i><p>矯正報告</p></div>
 <header id="bar">
-  <b class="brand">聽報告</b>
+  <b class="brand">矯正報告</b>
   <span id="who"></span>
   <nav id="tabs"></nav>
   <span class="sp"></span>
-  <button id="btnEdit" title="打開後可以拖動分析的點。只影響這次畫面，不會存回檔案">調整點位</button>
   <button id="btnPack" title="把這位病人的 JSON 和口掃模型合併成一個檔案，放 OneDrive 用">打包檔案</button>
   <button id="btnFull">全螢幕</button>
   <button id="btnEnd" title="關閉這位病人，清掉畫面和記憶體裡的資料">結束</button>
@@ -23,6 +23,7 @@
 
 <main>
   <section id="home">
+    <img class="logo" src="assets/logo.webp" alt="Nolic orthodontics" width="904" height="755">
     <div id="drop">
       <h1>把病人檔案拖進來</h1>
       <p>可以拖：診斷 JSON、口掃 STL、打包檔（.nolic），或整個病人資料夾</p>
@@ -38,6 +39,7 @@
 </main>
 
 <dialog id="dlg"></dialog>
+<script src="intro.js"></script>
 <script src="modules.js"></script>
 <script src="shared/manifest.js"></script>
 <script src="pack.js"></script>

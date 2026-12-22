@@ -14,7 +14,7 @@ else:
     from common import ROOT, git, own_repo
 
 LOG = os.path.join(ROOT, "backup.log")
-ALLOWED = re.compile(r"^(\.gitignore|\.nojekyll|README\.md|[\w-]+\.(html|js|css|bat)|(shared|modules_dev)/[\w.-]+\.js|tools/\w+\.py)$")
+ALLOWED = re.compile(r"^(\.gitignore|\.nojekyll|README\.md|[\w-]+\.(html|js|css|bat)|(shared|modules_dev)/[\w.-]+\.js|tools/\w+\.py|assets/logo\.webp)$")
 MAX_BYTES = 1_500_000
 PHOTO = re.compile(rb"data:(image|application)/[\w.+-]+;base64,[A-Za-z0-9+/=]{2000}")
 LOCK = threading.Lock()

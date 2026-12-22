@@ -1,4 +1,4 @@
-/* 打包檔（.nolic）：把聽報告用得到的資料和口掃模型合成一個檔案，可以加密碼。
+/* 打包檔（.nolic）：把矯正報告用得到的資料和口掃模型合成一個檔案，可以加密碼。
    格式：'NOLIC1'（6）＋是否加密（1）＋保留（1）＋鹽（16）＋IV（12）＋內容
    內容（壓縮後，再視需要加密）：檔頭長度（4）＋檔頭 JSON ＋ 病例 JSON ＋ 模型
    加密：PBKDF2-SHA256 600,000 次 → AES-256-GCM，都是瀏覽器內建功能。 */
@@ -58,7 +58,7 @@
     return out.buffer;
   }
 
-  // 只留聽報告用得到的資料：生日、費用、簽名、同意書內容都不放進去
+  // 只留矯正報告用得到的資料：生日、費用、簽名、同意書內容都不放進去
   function slim(data) {
     const i = data.inputs || {};
     return {
@@ -90,7 +90,7 @@
 
   function inspect(buf) {
     const b = new Uint8Array(buf);
-    if (b.length < HEAD || dec.decode(b.slice(0, 6)) !== MAGIC) throw new Error('這不是聽報告的打包檔。');
+    if (b.length < HEAD || dec.decode(b.slice(0, 6)) !== MAGIC) throw new Error('這不是矯正報告的打包檔。');
     return { encrypted: b[6] === 1 };
   }
 

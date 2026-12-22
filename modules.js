@@ -6,8 +6,9 @@ window.REPORT_MODULES = [
   { id: 'photos', name: '照片檢視' },
   {
     id: 'face', name: '外觀分析', global: 'FaceTool', root: '#faceTool',
-    need: c => (['f1', 'f2', 'f4'].some(k => c.data.images[k]) ? '' : '這份檔案沒有口外照片。'),
-    open: (tool, c) => tool.open(c.data.images.f1 ? 'front' : c.data.images.f2 ? 'smile' : 'side'),
+    need: c => (['front', 'smile', 'side'].some(v => Object.keys(((c.data.face || {})[v] || {}).pts || {}).length)
+      ? '' : '這位病人還沒有做口外照分析。\n請先在 ortho_suite 點好，再重新儲存病例。'),
+    open: (tool, c, host) => tool.open(host.faceView()),
   },
   {
     id: 'vto', name: 'VTO', dev: true, global: 'VtoTool', root: '#vtoTool', file: '',

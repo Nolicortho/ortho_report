@@ -11,11 +11,11 @@ def shortcut(url):
     folder = ROOT
     drive = os.environ.get("OneDrive")
     if drive and os.path.isdir(drive):
-        want = os.path.join(drive, "聽報告")
+        want = os.path.join(drive, "矯正報告")
         if input(f"\n要在 OneDrive 建立資料夾並放捷徑嗎？\n  {want}\n輸入 y 同意，其他鍵略過：").strip().lower() == "y":
             os.makedirs(want, exist_ok=True)
             folder = want
-    path = os.path.join(folder, "聽報告.url")
+    path = os.path.join(folder, "矯正報告.url")
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(body)
     print("✓ 捷徑：", path)
@@ -30,7 +30,7 @@ def main():
         return
     owner, repo = m[1], m[2]
     if repo.lower() == "orthodontic-work-station":
-        print("✕ 這是工作站的儲存庫，聽報告要用另外一個。")
+        print("✕ 這是工作站的儲存庫，矯正報告要用另外一個。")
         return
     backup.ensure_repo()
     git("remote", "remove", "origin")

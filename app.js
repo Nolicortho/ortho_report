@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const MODS = window.REPORT_MODULES;
   const SECTIONS = ['home', 'photos', 'tool', 'info'];
-  let current = null, tab = '', edit = false, frame = null, loading = 0;
+  let current = null, tab = '', frame = null, loading = 0;
 
   const say = t => { $('msg').textContent = t || ''; };
   const show = id => SECTIONS.forEach(s => { $(s).hidden = s !== id; });
@@ -133,7 +133,7 @@
     const i = current.data.inputs;
     $('who').textContent = [i.f_name, i.f_age && i.f_age + ' 歲'].filter(Boolean).join('　');
     document.body.classList.add('open');
-    ['btnEdit', 'btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = false; });
+    ['btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = false; });
     PhotoViewer.mount($('photos'), current.data.images);
     go(first);
   }
@@ -150,7 +150,7 @@
       return show('info');
     }
     show('tool');
-    if (frame && frame.contentWindow.ReportHost) return frame.contentWindow.ReportHost.open(m, edit);
+    if (frame && frame.contentWindow.ReportHost) return frame.contentWindow.ReportHost.open(m);
     if (!frame) {                                    // 分析工具放在獨立的框裡，換病人時整個丟掉重開
       frame = document.createElement('iframe'); frame.title = '分析工具'; frame.src = 'tools.html';
       $('tool').append(frame);
@@ -158,10 +158,10 @@
   }
   function dropFrame() { if (frame) frame.remove(); frame = null; }
   function end() {
-    current = null; tab = ''; edit = false; $('btnEdit').classList.remove('on');
+    current = null; tab = '';
     dropFrame(); PhotoViewer.unmount(); $('info').replaceChildren(); $('who').textContent = '';
     document.body.classList.remove('open');
-    ['btnEdit', 'btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = true; });
+    ['btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = true; });
     $('file').value = ''; say(''); show('home');
   }
 
@@ -206,10 +206,6 @@
   $('btnEnd').onclick = end;
   $('btnPack').onclick = makePack;
   $('btnFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
-  $('btnEdit').onclick = () => {
-    edit = !edit; $('btnEdit').classList.toggle('on', edit);
-    if (frame && frame.contentWindow.ReportHost) frame.contentWindow.ReportHost.setEdit(edit);
-  };
   function dropZone(win) {
     win.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drag'); });
     win.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
@@ -220,7 +216,7 @@
   // 分析工具框（tools_host.js）會來拿這些
   window.REPORT = {
     get current() { return current; }, dropZone, notice,
-    ready: () => { const m = MODS.find(x => x.id === tab); if (current && frame && m && m.global) frame.contentWindow.ReportHost.open(m, edit); },
+    ready: () => { const m = MODS.find(x => x.id === tab); if (current && frame && m && m.global) frame.contentWindow.ReportHost.open(m); },
   };
   const core = document.createElement('script');      // 打包時讀 STL 用（和模型工具同一個檔案）
   const cf = window.SHARED_MODULES.find(x => /bolton_core/.test(x.file));

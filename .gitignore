@@ -14,3 +14,5 @@
 !/modules_dev/*.js
 !/tools/
 !/tools/*.py
+!/assets/
+!/assets/logo.webp

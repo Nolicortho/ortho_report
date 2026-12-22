@@ -1,4 +1,4 @@
-# 聽報告
+# 矯正報告
 
 給病人看診斷報告用的網頁。在瀏覽器裡打開病人檔案，檔案不會上傳。
 
@@ -13,9 +13,10 @@
 | 檔案 | 用途 |
 |---|---|
 | `index.html`、`app.js`、`app.css` | 外框：讀檔、分頁、打包 |
-| `photos.js` | 照片檢視 |
+| `photos.js` | 照片檢視（口外、口內、X 光） |
+| `intro.js`、`assets/logo.webp` | 開場動畫、LOGO |
 | `modules.js` | 功能清單（分頁照這個產生） |
-| `tools.html`、`tools_host.js`、`tools.css` | 讓 ortho_suite 的模組在這裡執行 |
+| `tools.html`、`tools_host.js`、`tools.css` | 讓 ortho_suite 的模組在這裡執行，只留線條和數據，修改用的按鈕藏起來 |
 | `shared/` | 從 ortho_suite 複製來的模組，**不要直接改** |
 | `modules_dev/` | 先在這裡開發、還沒放進 ortho_suite 的模組 |
 | `pack.js` | `.nolic` 打包、加密 |

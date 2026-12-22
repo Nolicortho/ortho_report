@@ -18,7 +18,7 @@ else:
 class Handler(SimpleHTTPRequestHandler):
     # Windows 的登錄檔有時會把 .js 當成純文字，所以在這裡寫死
     extensions_map = {"": "application/octet-stream", ".html": "text/html; charset=utf-8",
-                      ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+                      ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".webp": "image/webp"}
 
     def do_GET(self):
         name = self.path.split("?")[0].lstrip("/")
@@ -54,7 +54,7 @@ def main():
     if server is None:
         sys.exit(f"✕ 開不起來：{first}～{first + 9} 的連接埠都被占用了。請關掉其他黑色視窗再試。")
     url = f"http://127.0.0.1:{port}/"
-    print("聽報告：", url, "（關掉這個視窗就會結束）", flush=True)
+    print("矯正報告：", url, "（關掉這個視窗就會結束）", flush=True)
     try:
         sys.argv = [sys.argv[0], "--check"]
         sync_modules.main()
