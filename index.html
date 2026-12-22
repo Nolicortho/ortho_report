@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<!-- 只允許連回這個網站自己：瀏覽器會擋下把病人資料送到其他網站的連線 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>聽報告</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="bar">
+  <b class="brand">聽報告</b>
+  <span id="who"></span>
+  <nav id="tabs"></nav>
+  <span class="sp"></span>
+  <button id="btnEdit" title="打開後可以拖動分析的點。只影響這次畫面，不會存回檔案">調整點位</button>
+  <button id="btnPack" title="把這位病人的 JSON 和口掃模型合併成一個檔案，放 OneDrive 用">打包檔案</button>
+  <button id="btnFull">全螢幕</button>
+  <button id="btnEnd" title="關閉這位病人，清掉畫面和記憶體裡的資料">結束</button>
+</header>
+
+<main>
+  <section id="home">
+    <div id="drop">
+      <h1>把病人檔案拖進來</h1>
+      <p>可以拖：診斷 JSON、口掃 STL、打包檔（.nolic），或整個病人資料夾</p>
+      <button id="pick" class="primary">選擇檔案</button>
+      <input id="file" type="file" multiple accept=".json,.stl,.nolic" hidden>
+      <p id="msg" role="status"></p>
+    </div>
+    <p class="note">檔案只在這台電腦的瀏覽器裡打開，不會上傳。</p>
+  </section>
+  <section id="photos" hidden></section>
+  <section id="tool" hidden></section>
+  <section id="info" hidden></section>
+</main>
+
+<dialog id="dlg"></dialog>
+<script src="modules.js"></script>
+<script src="shared/manifest.js"></script>
+<script src="pack.js"></script>
+<script src="photos.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
