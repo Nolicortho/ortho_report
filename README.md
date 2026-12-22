@@ -37,17 +37,19 @@
 - `.nolic` 只放需要的幾項（`findings`），不會放費用、治療計畫。
 
 ## 和 ortho_suite 共用模組
-外觀分析、側貌模擬、口掃模型的正本在 ortho_suite。改好之後雙擊 `update_modules.bat` 就會帶過來。
+外觀分析、側貌模擬、VTO、口掃模型的正本在 ortho_suite。改好之後雙擊 `update_modules.bat` 就會帶過來。
 
-新模組（例如 VTO）只要照下面的規則寫，兩邊都能用，不用改：
+新模組只要照下面的規則寫（以 VTO 為例），兩邊都能用，不用改：
 - 一個 `.js` 檔，用 `(function(){ … })()` 包起來，最後放 `window.VtoTool = { open, state }`。
 - 畫面自己建立，最外層用固定的 id（例如 `vtoTool`），`position:fixed; inset:0`。
 - 照片讀 `images.f4`、`images.xray_ceph`；病人的點讀 `FaceTool.state`、`CephTool.state`。
 - 暫存用 `localStorage`，名稱是 `LS_KEY + '::vto'`。
 - 要跟病例一起存，就像 `sim_tool` 一樣包住 `collectState`、`loadCase`，資料放在 `vto`。
 
-先在這裡開發：檔案放 `modules_dev/vto_tool_v1.js`，在 `modules.js` 的 VTO 那一項填 `file`、把 `need` 改成檢查需要的資料（回傳 `['English', '中文']`，沒問題就回傳空字串）。
-移到 ortho_suite：檔案放 `suite/web/vto/`，在 `diagnosis.html` 加一行 `<script src="/web/vto/vto_tool_v1.js">`，再執行 `update_modules.bat`，並清掉 `modules.js` 裡的 `file`。
+VTO 的 `open(3)` 會直接打開第 3 步；這裡只開放疊合微調和治療模擬，輪廓要在 ortho_suite 修。
+
+新模組先在這裡開發：檔案放 `modules_dev/`，在 `modules.js` 的那一項填 `file`、把 `need` 改成檢查需要的資料（回傳 `['English', '中文']`，沒問題就回傳空字串）。
+移到 ortho_suite：檔案放 `suite/web/` 的子資料夾，在 `diagnosis.html` 加一行 `<script src="/web/vto/vto_tool_v1.js">`，把路徑加進 `tools/sync_modules.py` 的 `WANTED`，再執行 `update_modules.bat`，並清掉 `modules.js` 裡的 `file`。
 
 ## 備份
 - `start.bat` 開啟時備份一次；視窗開著時，檔案改完停 60 秒也會自動備份。

@@ -12,9 +12,12 @@ window.REPORT_MODULES = [
     open: (tool, c, host) => tool.open(host.faceView()),
   },
   {
-    id: 'vto', name: ['VTO', 'VTO'], dev: true, global: 'VtoTool', root: '#vtoTool', file: '',
-    need: () => ['VTO is still in development.', 'VTO 還在開發中。\n完成後會出現在這裡，也可以直接放進 ortho_suite 使用。'],
-    open: tool => tool.open(),
+    id: 'vto', name: ['VTO', 'VTO'], dev: true, global: 'VtoTool', root: '#vtoTool',
+    need: c => {
+      const ceph = c.data.ceph || {}, pts = ceph.webceph || ceph.pts || {};
+      return Object.keys(pts).length >= 23 ? '' : ['The ceph has no complete landmarks yet.\nPlease finish it in ortho_suite and save the case again.', '側顱 X 光還沒有點完定點。\n請先在 ortho_suite 的「Ceph 測量」點好，再重新儲存病例。'];
+    },
+    open: tool => tool.open(3),
   },
   {
     id: 'sim', name: ['Soft Tissue Simulation', 'Soft tissue simulation'], dev: true, global: 'SimTool', root: '#simTool',

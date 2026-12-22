@@ -4,21 +4,24 @@ html,body{height:100%;margin:0;background:#0c0b0a;color:#f0ebe1;font-family:"Mic
 canvas{touch-action:none}
 input{accent-color:#d9bd7c}
 /* 配色和外框一致 */
-body :is(#faceTool,#simTool,#btTool){background:#0c0b0a;color:#f0ebe1;font-size:15px}
-body :is(#faceTool,#simTool,#btTool) .side{width:360px;background:#151310;border-left:1px solid #2e2920}
+body :is(#faceTool,#simTool,#btTool,#vtoTool){background:#0c0b0a;color:#f0ebe1;font-size:15px}
+body :is(#faceTool,#simTool,#btTool,#vtoTool) .side{width:360px;background:#151310;border-left:1px solid #2e2920}
 body #simTool .side{width:400px}
-body :is(#faceTool,#simTool,#btTool) .hd{display:none}
-body :is(#faceTool,#simTool,#btTool) button{background:#24201a;color:#f0ebe1;border:1px solid #2e2920;font-size:14px}
-body :is(#faceTool,#simTool,#btTool) button.on{background:#d9bd7c;border-color:#d9bd7c;color:#15110a}
-body :is(#faceTool,#simTool,#btTool) .sc{padding:12px 18px}
-body :is(#faceTool,#simTool,#btTool) td{border-bottom-color:#2e2920;padding:7px 4px}
-body :is(#faceTool,#simTool,#btTool) h4{color:#d9bd7c;font-size:15px;margin:16px 0 4px}
-body :is(#faceTool,#simTool,#btTool) .tip{background:none;padding:0;color:#a89f8f}
+body :is(#faceTool,#simTool,#btTool,#vtoTool) .hd{display:none}
+body :is(#faceTool,#simTool,#btTool,#vtoTool) button{background:#24201a;color:#f0ebe1;border:1px solid #2e2920;font-size:14px}
+body :is(#faceTool,#simTool,#btTool,#vtoTool) button.on{background:#d9bd7c;border-color:#d9bd7c;color:#15110a}
+body :is(#faceTool,#simTool,#btTool,#vtoTool) .sc{padding:12px 18px}
+body :is(#faceTool,#simTool,#btTool,#vtoTool) td{border-bottom-color:#2e2920;padding:7px 4px}
+body :is(#faceTool,#simTool,#btTool,#vtoTool) h4{color:#d9bd7c;font-size:15px;margin:16px 0 4px}
+body :is(#faceTool,#simTool,#btTool,#vtoTool) .tip{background:none;padding:0;color:#a89f8f}
 body #btTool tr.on td{background:none}
 /* 外觀分析 */
 #faceTool .cv,#faceTool .cv canvas{cursor:grab!important}
 #ftMag,#ftTip,#ftList,#ftIpd,#ftGrid,#ftGridOpt,#faceTool div:has(>#ftAI),#faceTool div:has(>#ftPrev),#faceTool div:has(>#ftB){display:none!important}
 .no-front #faceTool [data-v=front],.no-smile #faceTool [data-v=smile],.no-side #faceTool [data-v=side]{display:none}
+/* VTO：輪廓在 ortho_suite 修，這裡只微調疊合和模擬 */
+#vtoTool [data-step="1"]{display:none!important}
+#vtoTool td input{background:#24201a;color:#f0ebe1;border:1px solid #2e2920;border-radius:4px;padding:3px}
 /* 側貌模擬 */
 #smRe,#smSave,#simTool details{display:none!important}
 /* 模型：右側面板先全部藏起來，再放回結果 */

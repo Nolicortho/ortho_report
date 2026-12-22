@@ -1,4 +1,5 @@
-/* v4：上下唇在「唇縫」（輪廓最凹的地方）分開，各自移動；分開時自然張開，碰到時互相頂住，不會再拉出一條直線。剪影預設亮度 0。
+/* v5：只動上唇（Mx、U1）時下唇完全不變，只動下唇（L1、Mn、Chin）時上唇完全不變；唇縫只會上下張開，不會被拉進去。
+   v4：上下唇在「唇縫」（輪廓最凹的地方）分開。剪影預設亮度 0。
    側貌模擬（軟組織剪影）：在側面照上拖動 Mx、U1、L1、Mn、Chin 五個硬組織把手（或直接輸入 mm）
    → 依文獻的軟硬組織比例算出軟組織移動 → 畫出治療後輪廓（藍）＋可把照片變形（Morph）。
    軟組織點、輪廓線用「口外照分析 → 側面」的結果（沒有的話自動定點）。
@@ -84,15 +85,16 @@ function spread(line,from,to,knots){                  // 每個輪廓點的移�
     else if(n===0||ks[n][0]===i)out.push(ks[n][1]);
     else{const [i0,d0]=ks[n-1],[i1,d1]=ks[n],t=smooth((i-i0)/(i1-i0));out.push(add(mul(d0,1-t),mul(d1,t)))}}
   return out}
+const shared=(a,b)=>a*b<=0?0:Math.abs(a)<Math.abs(b)?a:b;   // 兩邊同方向時取比較小的，否則 0
 function buildField(G){
   const {soft}=softHV(G),P=G.P,L=G.L,line=track(G),m=lipSeam(G,line),seam=line[m],last=line.length-1;
   const px=k=>fromHV(G,soft[k]||[0,0]),knot=k=>[nearest(line,P[k]),px(k)];
   // 上下唇的分界：從唇縫往臉裡面是水平線，往前面走在兩唇中間
   const mid=mul(add(P.UL,P.LL),.5),run=(mid[0]-seam[0])*G.dir,slope=run>.01*L?Math.max(-1,Math.min(1,(mid[1]-seam[1])/run)):0;
   const cutY=x=>seam[1]+Math.max(0,(x-seam[0])*G.dir)*slope;
-  // 兩唇在唇縫的移動：拉開就讓它張開；會重疊的話，兩邊各退一半剛好碰在一起
-  let up=px('UL'),lo=px('LL');const n=unit([slope*G.dir,-1]),gap=dot(sub(up,lo),n);
-  if(gap<0){up=add(up,mul(n,-gap/2));lo=add(lo,mul(n,gap/2))}
+  // 唇縫的移動：前後＝兩唇共同的部分（只動一邊就不動）；上下＝拉開就張開，會重疊就停在碰到的地方
+  const U=soft.UL,D=soft.LL,x=shared(U[0],D[0]),touch=shared(U[1],D[1]),apart=U[1]>=D[1];
+  const up=fromHV(G,[x,apart?U[1]:touch]),lo=fromHV(G,[x,apart?D[1]:touch]);
   const tip=nearest(line,P.Pn),bridge=P["Na'"]?nearest(line,P["Na'"]):0,me=nearest(line,P["Me'"]);
   const upper=[[Math.round((bridge+tip)/2),[0,0]],...['Pn','Cm','Sn',"A'",'UL'].filter(k=>P[k]).map(knot).filter(k=>k[0]<m),[m,up]];
   const lower=[[m,lo],...['LL',"B'","Pog'","Me'"].filter(k=>P[k]).map(knot).filter(k=>k[0]>m),[me+Math.round(.4/STEP),[0,0]]];
@@ -100,29 +102,35 @@ function buildField(G){
   return FIELD}
 const partOf=p=>p[1]<FIELD.cutY(p[0])?'up':'lo';
 function halfAt(p,w){                                 // 只看上段（up）或下段（lo）時，p 這一點的移動量
-  const H=FIELD[w],L=FIELD.L,s2=2*BLUR*BLUR*L*L;let x=0,y=0,sum=0,near=Infinity;
+  const H=FIELD[w],L=FIELD.L;let x=0,y=0,sum=0,near=Infinity;
   const D=H.pts.map(q=>{const a=q[0]-p[0],b=q[1]-p[1],d=a*a+b*b;if(d<near)near=d;return d});
   const fall=1-smooth((Math.sqrt(near)/L-NEAR)/(FAR-NEAR));if(fall<=0)return [0,0];
+  const s2=2*(BLUR*BLUR*L*L+.36*near);                // 越裡面取越大範圍的平均，照片才不會折到
   D.forEach((d,i)=>{const g=Math.exp((near-d)/s2);if(g<1e-4)return;sum+=g;x+=H.d[i][0]*g;y+=H.d[i][1]*g});
   return [x/sum*fall,y/sum*fall]}
 function fieldAt(p,which){
   if(!FIELD)return [0,0];
   const w=which||partOf(p),L=FIELD.L,own=halfAt(p,w);
-  // 越靠近嘴角，上下唇越黏在一起（嘴巴只在嘴角前面張開）
-  const back=(FIELD.seam[0]-p[0])*FIELD.dir/L,k=.5*smooth(back/CORNER)*(1-smooth(Math.abs(p[1]-FIELD.cutY(p[0]))/(.2*L)));
-  return k>0?add(mul(own,1-k),mul(halfAt(p,w==='up'?'lo':'up'),k)):own}
+  // 越靠近嘴角，上下方向越只留兩唇共同的移動（嘴巴只在嘴角前面張開）；輪廓線上的點不受另一唇影響
+  const back=(FIELD.seam[0]-p[0])*FIELD.dir/L;if(back<=0)return own;
+  const near=Math.min(...FIELD.line.map(q=>dist(p,q)))/L;
+  const k=smooth(back/CORNER)*(1-smooth(Math.abs(p[1]-FIELD.cutY(p[0]))/(.3*L)))*smooth(near/.15);if(k<=0)return own;
+  const other=halfAt(p,w==='up'?'lo':'up');
+  return [own[0],own[1]*(1-k)+shared(own[1],other[1])*k]}
 function cross(a,b,c,d){                              // 線段 ab 和 cd 的交點
   const r=sub(b,a),s=sub(d,c),k=r[0]*s[1]-r[1]*s[0];if(!k)return null;
   const q=sub(c,a),t=(q[0]*s[1]-q[1]*s[0])/k,u=(q[0]*r[1]-q[1]*r[0])/k;
   return t>=0&&t<=1&&u>=0&&u<=1?add(a,mul(r,t)):null}
 function movedLine(t){                                // 模擬後的輪廓：上段＋唇縫＋下段
-  const F=FIELD,move=w=>F[w].pts.map(p=>add(p,mul(fieldAt(p,w),t)));
-  let A=move('up'),B=move('lo');const step=STEP*F.L,open=dist(A[A.length-1],B[0]),n=Math.round(.1/STEP);
-  if(open<step*.3)return [...A,...B.slice(1)];
-  find:for(let i=Math.max(1,A.length-n);i<A.length;i++)for(let j=Math.min(n,B.length-1);j>0;j--){      // 兩唇的線交叉時，只留外面那一段
-    const x=cross(A[i-1],A[i],B[j-1],B[j]);if(x){A=[...A.slice(0,i),x];B=[x,...B.slice(j)];break find}}
-  const a=A[A.length-1],b=B[0],k=Math.floor(dist(a,b)/step),link=[...Array(k)].map((_,i)=>add(a,mul(sub(b,a),(i+1)/(k+1))));
-  const all=[...A,...link,...B],from=A.length-5,to=A.length+k+4;       // 接起來的地方稍微磨圓
+  const F=FIELD,seam=w=>w==='up'?F.m:0,move=w=>F[w].pts.map((p,i)=>add(p,mul(i===seam(w)?F[w].d[i]:halfAt(p,w),t))),still=w=>F[w].d.every(d=>len(d)<1e-6);
+  let A=move('up'),B=move('lo'),hit=false;const step=STEP*F.L,n=Math.round(.1/STEP);
+  find:for(let i=Math.max(1,A.length-n);i<A.length-1;i++)for(let j=Math.min(n,B.length-1);j>1;j--){      // 兩唇的線交叉時，只留外面那一段
+    const x=cross(A[i-1],A[i],B[j-1],B[j]);if(x){A=[...A.slice(0,i),x];B=[x,...B.slice(j)];hit=true;break find}}
+  const a=A[A.length-1],b=B[0],open=dist(a,b);
+  if(!hit&&open<step*.3)return [...A,...B.slice(1)];
+  const k=Math.floor(open/step),link=[...Array(k)].map((_,i)=>add(a,mul(sub(b,a),(i+1)/(k+1))));
+  // 接起來的地方稍微磨圓；沒有移動的那一唇不碰
+  const all=[...A,...link,...B],from=still('up')?A.length:A.length-5,to=still('lo')?A.length+k:A.length+k+4;
   for(let r=0;r<4;r++){const old=all.slice();for(let i=Math.max(1,from);i<Math.min(all.length-1,to);i++)all[i]=add(mul(old[i],.5),mul(add(old[i-1],old[i+1]),.25))}
   return all}
 // ---------- 畫面 ----------
@@ -196,7 +204,7 @@ function fillGap(c,t){                                // 兩唇拉開的空隙�
     for(let i=0;i<=16;i++){const x=x0+d*(from+(to-from)*i/16),p=[x,FIELD.cutY(x)];A.push(add(p,mul(fieldAt(p,'up'),t)));B.push(add(p,mul(fieldAt(p,'lo'),t)))}
     c.fillStyle=col;c.beginPath();[...A,...B.reverse()].forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.fill()})}
 function drawWarp(c,G,t,sc){halves(region(G));fillGap(c,t);['lo','up'].forEach(w=>warpHalf(c,G,t,sc,w))}
-function warpHalf(c,G,t,sc,w){const ee=1.2/sc,R=region(G),N=36,W=R.x1-R.x0,H=R.y1-R.y0,V=[];
+function warpHalf(c,G,t,sc,w){const ee=1.2/sc,R=region(G),N=48,W=R.x1-R.x0,H=R.y1-R.y0,V=[];
   for(let j=0;j<=N;j++){V.push([]);for(let i=0;i<=N;i++){const p=[R.x0+W*i/N,R.y0+H*j/N],edge=i===0||j===0||i===N||j===N,d=edge?[0,0]:mul(fieldAt(p,w),t);V[j].push({s:p,d:add(p,d)})}}
   const cell=H/N,mine=p=>w==='up'?p[1]<FIELD.cutY(p[0])+cell:p[1]>FIELD.cutY(p[0])-cell,still=q=>Math.abs(q.d[0]-q.s[0])+Math.abs(q.d[1]-q.s[1])<.05;
   const tri=(a,b,e)=>{if(!(mine(a.s)||mine(b.s)||mine(e.s))||(still(a)&&still(b)&&still(e)))return;const [x0,y0]=a.s,[x1,y1]=b.s,[x2,y2]=e.s,[u0,v0]=a.d,[u1,v1]=b.d,[u2,v2]=e.d,den=(x0*(y1-y2)+x1*(y2-y0)+x2*(y0-y1));if(!den)return;

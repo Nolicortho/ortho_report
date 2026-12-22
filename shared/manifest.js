@@ -5,8 +5,8 @@ window.SHARED_MODULES = [
     "v": "95f4afd8a1"
   },
   {
-    "file": "sim_tool_v4.js",
-    "v": "560a4d1f18"
+    "file": "sim_tool_v5.js",
+    "v": "d14954c181"
   },
   {
     "file": "three.min.js",
@@ -19,6 +19,10 @@ window.SHARED_MODULES = [
   {
     "file": "bolton_tool_v14.js",
     "v": "883f9466c3"
+  },
+  {
+    "file": "vto_tool_v1.js",
+    "v": "44606f1771"
   }
 ];
 window.SHARED_XRAY = [
