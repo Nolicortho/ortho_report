@@ -1,7 +1,7 @@
 /* 功能清單：上方的分頁就是照這個清單產生。要加新功能，在這裡加一項就好。
    global：模組在 window 上的名字（要有 open()）；root：模組畫面最外層的元素；
    name、need 的文字都是一對：[英文, 中文]。
-   need(c)：回傳文字＝這位病人缺什麼、不能打開；dev：顯示「開發中」。
+   need(c)：回傳文字＝這位病人缺什麼、不能打開；dev：顯示「開發中」；addFiles：缺檔案時顯示「補檔」按鈕。
    file：還在這裡開發、尚未放進 ortho_suite 的模組檔案（放在 modules_dev/）。 */
 window.REPORT_MODULES = [
   { id: 'photos', name: ['Photos', '照片檢視'] },
@@ -27,10 +27,10 @@ window.REPORT_MODULES = [
     open: tool => tool.open(),
   },
   {
-    id: 'model', name: ['3D Models', 'Model viewer'], global: 'BoltonTool', root: '#btTool',
+    id: 'model', name: ['3D Models', 'Model viewer'], addFiles: true, global: 'BoltonTool', root: '#btTool',
     need: c => (c.stl.lower ? '' : c.stl.upper
-      ? ['The lower STL is missing.\nDrop the lower STL file here to view the models.', '還缺下顎的口掃 STL。\n把下顎 STL 拖進來就會顯示。']
-      : ['The case file has no scan models.\nDrop the upper and lower STL files here to view them.', '診斷 JSON 裡沒有口掃模型。\n把上顎、下顎的 STL 檔拖進來就會顯示。']),
+      ? ['The lower STL is missing.\nDrop the lower STL file here, or use “Add Files”.', '還缺下顎的口掃 STL。\n把下顎 STL 拖進來，或按「補檔」。']
+      : ['The case file has no scan models.\nDrop the upper and lower STL files here, or use “Add Files”.', '診斷 JSON 裡沒有口掃模型。\n把上顎、下顎的 STL 拖進來，或按「補檔」。']),
     open: tool => tool.open('view', 'front'),
   },
 ];

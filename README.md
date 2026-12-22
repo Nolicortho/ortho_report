@@ -5,6 +5,7 @@
 ## 平常使用
 1. 開網頁（或在自己的電腦雙擊 `start.bat`）。
 2. 把病人檔案拖進去：ortho_suite 儲存的 `Diagnosis summary_姓名.json`、口掃 STL、`.nolic` 打包檔，或整個病人資料夾。
+   忘記放的檔案（例如口掃）：按上方「+ 補檔」，或直接拖進畫面。同一位病人的新 JSON 會保留已經放好的口掃。
 3. 用上方分頁切換功能。看完按「Close Case／結束」。
 
 介面預設是英文，右上角「中文／EN」可以隨時切換，瀏覽器會記住。
@@ -22,6 +23,7 @@
 | `intro.js`、`assets/logo.webp` | 開場動畫、LOGO |
 | `modules.js` | 功能清單（分頁照這個產生） |
 | `tools.html`、`tools_host.js`、`tools.css` | 讓 ortho_suite 的模組在這裡執行，只留線條和數據，修改用的按鈕藏起來 |
+| `tools_space.js` | 模型檢視 Bolton 最下面的「診斷：需要多少空間」 |
 | `shared/` | 從 ortho_suite 複製來的模組，**不要直接改** |
 | `modules_dev/` | 先在這裡開發、還沒放進 ortho_suite 的模組 |
 | `pack.js` | `.nolic` 打包、加密 |
@@ -30,6 +32,7 @@
 ## Pano、Ceph 的資料從哪裡來
 - Pano：病例 JSON 的 `pano`（牙位＋診斷，**沒有 X 光片上的座標**）、`optSel`（髁頭、下顎枝、第三大臼齒）和手寫的 Others。
 - Ceph：先用醫師填在 Diagnosis summary 的數字；沒填才用 `ceph` 的定點算（和 ortho_suite 同一套公式、參考值）。綠＝正常、紅＝偏高 ↑ 或偏低 ↓。
+- 模型檢視 Bolton 最下面的空間：先用 Diagnosis summary 的 Space、Bolton 數字；沒填才用模型的牙齒寬度、牙弓線算（標「由模型計算」）。
 - 手寫欄位在 JSON 裡只記「第幾格」。位置表由 `update_modules.bat` 產生（`shared/xray_data.js`），所以改過 ortho_suite 的 Diagnosis summary 版面後要再執行一次。格數不同的舊病例，不會讀手寫欄位。
 - `.nolic` 只放需要的幾項（`findings`），不會放費用、治療計畫。
 

@@ -154,3 +154,14 @@ html:lang(en) #intro p{letter-spacing:.32em;text-indent:.32em}
 #stage .body{flex-direction:column}#stage aside{width:auto;max-height:42%;border-left:0;border-top:1px solid var(--line)}
 #stage .penbar{flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 16px)}
 }
+/* 補檔 */
+#btnAdd{color:var(--on);border-color:rgba(217,189,124,.45)}
+#info button{margin-top:20px}
+.have{list-style:none;margin:0 0 14px;padding:0}
+.have li{display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.have b{font-weight:600;color:#6fd08c}
+.have .miss b{color:#ffb4a6}
+.addzone{padding:24px 16px;border:1px dashed #5c5140;border-radius:12px;background:var(--bg);text-align:center;transition:border-color .2s,background-color .2s}
+body.drag .addzone{border-color:var(--on);background:#1e1a14}
+.addzone p{font-size:17px;color:var(--text)}
+@media (max-width:1480px){body.open .brand{display:none}}

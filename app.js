@@ -56,6 +56,33 @@
     f.onsubmit = e => { e.preventDefault(); done(s.value); };
   });
 
+  // ---------- 補檔：病人已經打開時，再放進忘記的檔案 ----------
+  let closeAdd = null;
+  async function addFiles() {
+    if (!current) return $('file').click();
+    const shown = dialog((f, done) => {
+      const list = text('ul', '', 'have'), zone = text('div', '', 'addzone'), pick = text('button', ['Select Files', '選擇檔案'], 'primary'), row = text('div', '', 'row'), shut = text('button', ['Close', '關閉']);
+      const has = !!Object.keys(current.data.images).length;
+      [[['Diagnosis JSON', '診斷 JSON'], has], [['Upper scan (STL)', '上顎口掃 STL'], current.stl.upper], [['Lower scan (STL)', '下顎口掃 STL'], current.stl.lower]].forEach(([name, ok]) => {
+        const li = text('li', '', ok ? 'ok' : 'miss');
+        li.append(text('span', name), text('b', ok ? ['Added', '已有'] : ['Missing', '還沒有']));
+        list.append(li);
+      });
+      pick.type = shut.type = 'button';
+      pick.onclick = () => $('file').click(); shut.onclick = () => done(null);
+      zone.append(text('p', ['Drop files here', '把檔案拖進來']), pick);
+      row.append(shut);
+      f.append(text('h2', ['Add Files', '補檔']), text('p', ['STL scans are added to this patient. A newer JSON of the same patient updates the photos and analysis and keeps the scans.', '口掃 STL 會加到目前這位病人。同一位病人的新 JSON 會更新照片和分析，口掃會留著。']), list, zone, row);
+      closeAdd = () => { done(null); return shown; };
+    });
+    await shown; closeAdd = null;
+  }
+  // 補進來的 JSON 是不是同一位病人：姓名一樣，而且病歷號、生日沒有不同
+  function samePatient(a, b) {
+    const x = a.inputs, y = b.inputs, clash = k => x[k] && y[k] && String(x[k]).trim() !== String(y[k]).trim();
+    return !!x.f_name && String(x.f_name).trim() === String(y.f_name || '').trim() && !clash('f_sheet') && !clash('f_birth');
+  }
+
   // ---------- 讀檔 ----------
   async function walk(entry, out, depth) {           // 拖資料夾進來：找出裡面的檔案
     if (entry.isFile) { out.push(await new Promise((r, x) => entry.file(r, x))); return; }
@@ -103,6 +130,7 @@
 
   async function load(files) {
     if (!files.length) return;
+    if (closeAdd) await closeAdd();
     const turn = ++loading;
     say(['Loading…', '讀取中…']);
     await libs;
@@ -122,7 +150,9 @@
       if (!data && !Object.keys(stl).length) return fail(['No usable files found.\nDrop the “Diagnosis summary_name.json” saved by ortho_suite, STL scans, or a .nolic pack.', '找不到可以用的檔案。\n請拖 ortho_suite 儲存的「Diagnosis summary_姓名.json」、口掃 STL 或 .nolic 打包檔。']);
       say('');
       if (data) {                                    // 換病人：先把上一位完全清掉，照片和模型才不會混在一起
-        end(); current = { data, stl };
+        // 同一位病人（或剛才只放了口掃）：口掃留著，只換照片和分析
+        const keep = current && (samePatient(current.data, data) || !Object.keys(current.data.images).length) ? current.stl : {};
+        end(); current = { data, stl: Object.assign({}, keep, stl) };
         start('photos');
       } else if (current) {                          // 只拖 STL：加到目前這位病人
         Object.assign(current.stl, stl); dropFrame(); go('model');
@@ -136,7 +166,7 @@
     const who = age => [i.f_name, i.f_age && i.f_age + age].filter(Boolean).join('　');
     I18N.set($('who'), who('') ? [who(' y/o'), who(' 歲')] : '');
     document.body.classList.add('open');
-    ['btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = false; });
+    ['btnAdd', 'btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = false; });
     PhotoViewer.mount($('photos'), current.data);
     go(first);
   }
@@ -149,6 +179,7 @@
     if (miss) {
       const box = document.createElement('div');
       box.append(text('h2', m.name), text('p', miss));
+      if (m.addFiles) { const b = text('button', ['Add Files', '補檔'], 'primary'); b.onclick = addFiles; box.append(b); }
       $('info').replaceChildren(box);
       return show('info');
     }
@@ -164,7 +195,7 @@
     current = null; tab = '';
     dropFrame(); PhotoViewer.unmount(); $('info').replaceChildren(); I18N.set($('who'), '');
     document.body.classList.remove('open');
-    ['btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = true; });
+    ['btnAdd', 'btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = true; });
     $('file').value = ''; say(''); show('home');
   }
 
@@ -210,6 +241,7 @@
   });
   $('pick').onclick = () => $('file').click();
   $('file').onchange = () => { const fs = [...$('file').files]; $('file').value = ''; load(fs); };
+  $('btnAdd').onclick = addFiles;
   $('btnEnd').onclick = end;
   $('btnPack').onclick = makePack;
   $('btnFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));

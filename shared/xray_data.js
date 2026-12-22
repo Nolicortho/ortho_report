@@ -405,6 +405,8 @@ window.XRAY_DATA = {
  "edits": {
   "count": 64,
   "keys": {
+   "space upper": "__i17",
+   "space lower": "__i19",
    "others": "__i25",
    "SNA": "__i26",
    "SNB": "__i27",
@@ -418,7 +420,9 @@ window.XRAY_DATA = {
    "AU vector": "__i35",
    "L1-MP": "__i36",
    "BL vector": "__i37",
-   "transverse": "__i38"
+   "transverse": "__i38",
+   "SA-SR upper": "__i39",
+   "SA-SR lower": "__i40"
   }
  }
 };

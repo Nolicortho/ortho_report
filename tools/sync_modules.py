@@ -25,6 +25,9 @@ FIELDS = {("panoramic findings", "others:"): "others"}
 FIELDS.update({("cephalometric findings", k.lower()): k for k in (
     "SNA", "SNB", "ANB", "AB vector", "Mx/Md", "SN-FH", "SN-MP", "∠1", "U1-SN", "AU vector", "L1-MP", "BL vector")})
 FIELDS[("cephalometric findings", "transverse:")] = "transverse"
+for _arch in ("upper", "lower"):
+    FIELDS[("intraoral %s occlusal view" % _arch, "deficient/ excess")] = "space " + _arch
+    FIELDS[("bolton / model", "(%s) s.a.−s.r.=" % _arch)] = "SA-SR " + _arch
 
 
 def read(path):
@@ -46,13 +49,17 @@ class Editable(HTMLParser):
             self.section = ""
         if a.get("contenteditable") == "true":
             for (section, label), name in FIELDS.items():
-                if self.section.strip().lower() == section and re.sub(r"^[°%\s]+", "", self.text).strip().lower().endswith(label):
+                if self.section.strip().lower() == section and re.sub(r"\s+", " ", self.text).strip().lower().endswith(label):
                     self.keys[name] = a.get("id") or "__i%d" % self.count
             self.count += 1
-        self.text = ""
+            self.text = ""
+        elif tag != "span":                           # 選項（span）的字留著，欄位前面的字才認得出來
+            self.text = ""
 
     def handle_endtag(self, tag):
-        self.in_title, self.text = False, ""
+        self.in_title = False
+        if tag != "span":
+            self.text = ""
 
     def handle_data(self, data):
         self.text += data

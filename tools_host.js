@@ -143,11 +143,28 @@
     const tool = window[m.global];
     if (!tool) return R.notice(m.name, ['This part did not load. Please refresh the page and try again.', '這個功能沒有載入成功，請重新整理網頁再試一次。']);
     m.open(tool, C, window.ReportHost);
+    spaceBox();
+  }
+
+  let spaceOn = false;
+  function spaceBox() {                               // Bolton 面板每次重畫後，把診斷的空間放回最下面
+    const tool = window.BoltonTool, sc = document.getElementById('btSc');
+    if (!tool || !sc) return;
+    const sr = arch => {                              // SR：第二小臼齒到第二小臼齒的寬度和
+      const w = window.BoltonCore.TEETH[arch].filter(t => t % 10 <= 5).map(t => tool._dbg.width(arch, t));
+      return w.every(x => x != null) ? w.reduce((a, b) => a + b, 0) : null;
+    };
+    const draw = () => window.ToolsSpace.render(sc, parent.XrayInfo.collect(D), { state: tool.state, sums: tool.sums, sr }, I.t);
+    if (!spaceOn) {
+      spaceOn = true;
+      new MutationObserver(() => { if (!sc.querySelector('.space-box')) draw(); }).observe(sc, { childList: true });
+    }
+    draw();
   }
 
   function relang() {                                 // 切換語言：文字換掉、圖重畫，縮放和模擬的數字都不變
     document.documentElement.lang = I.lang === 'en' ? 'en' : 'zh-Hant';
-    ToolsI18N.use(I.lang); window.dispatchEvent(new Event('resize'));
+    ToolsI18N.use(I.lang); spaceBox(); window.dispatchEvent(new Event('resize'));
   }
 
   document.getElementById('wait').textContent = I.t(['Loading…', '載入中…']);

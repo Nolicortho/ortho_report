@@ -1,4 +1,5 @@
-/* 側貌模擬（軟組織剪影）：在側面照上拖動 Mx、U1、L1、Mn、Chin 五個硬組織把手（或直接輸入 mm）
+/* v4：上下唇在「唇縫」（輪廓最凹的地方）分開，各自移動；分開時自然張開，碰到時互相頂住，不會再拉出一條直線。剪影預設亮度 0。
+   側貌模擬（軟組織剪影）：在側面照上拖動 Mx、U1、L1、Mn、Chin 五個硬組織把手（或直接輸入 mm）
    → 依文獻的軟硬組織比例算出軟組織移動 → 畫出治療後輪廓（藍）＋可把照片變形（Morph）。
    軟組織點、輪廓線用「口外照分析 → 側面」的結果（沒有的話自動定點）。
    比例在「比例設定」可以改（存在這台電腦，所有病人共用）。只是模擬，不代表實際結果。 */
@@ -50,25 +51,80 @@ function softHV(G){const H={};HN.forEach(n=>H[n]=toHV(G,SM.off[n]));
     LL:add(r2v(H.Mn,mnR.Li),r2v(H.L1,RAT.l1.Li),r2v(H.Chin,chR.Li)),
     "B'":add(r2v(H.Mn,mnR["B'"]),r2v(H.Chin,chR["B'"])),"Pog'":add(r2v(H.Mn,mnR["Pog'"]),r2v(H.Chin,chR["Pog'"])),"Me'":add(r2v(H.Mn,mnR["Me'"]),r2v(H.Chin,chR["Me'"]))};
   o.Stms=mul(add(o.UL,o.LL),.5);o.Cm=mul(add(o.Pn,o.Sn),.5);return {soft:o,hard:H}}
-// RBF：軟組織點照算好的量移動，離開輪廓（前後各 0.35L）和頸部的地方不動 → 一個平滑的位移場，輪廓和照片變形都用它
+// ---------- 位移場：輪廓和照片變形都用它 ----------
+// 1. 沿著側面輪廓線走，在軟組織點上用算好的移動量，兩點之間平順地過渡（鼻樑上半和脖子不動）。
+// 2. 輪廓在唇縫切成上、下兩段：上段只受 Mx、U1 影響，下段只受 L1、Mn、Chin 影響。
+// 3. 離輪廓越遠動得越少，超過 0.35L 就不動。
 let FIELD=null;
-// 上下嘴唇分開：以口裂（Stms）的水平線為界，上半部只受 Mx、U1 影響，下半部只受 L1、Mn、Chin 影響（只動 U1 時下唇不會跟著動）
-
-function rbf(C,D,L){const s2=2*Math.pow(.06*L,2),n=C.length,K=[...Array(n)].map((_,i)=>[...Array(n)].map((_,j)=>Math.exp(-Math.pow(dist(C[i],C[j]),2)/s2)+(i===j?1e-6:0)));return {C,Wt:solve(K,D),s2}}
-function buildField(G){const {soft}=softHV(G),P=G.P,L=G.L,st=P.Stms||mul(add(P.UL,P.LL),.5);
-  const half=(keys,extra,zeros)=>{const C=[],D=[];
-    keys.forEach(k=>{if(!P[k])return;C.push(P[k]);D.push(fromHV(G,soft[k]||[0,0]));C.push(add(P[k],[-G.dir*.35*L,0]));D.push([0,0]);C.push(add(P[k],[G.dir*.35*L,0]));D.push([0,0])});
-    extra.forEach(([p,d])=>{C.push(p);D.push(d);C.push(add(p,[-G.dir*.35*L,0]));D.push([0,0]);C.push(add(p,[G.dir*.35*L,0]));D.push([0,0])});
-    zeros.forEach(p=>{C.push(p);D.push([0,0])});return rbf(C,D,L)};
-  const up=half(['Pn','Cm','Sn',"A'",'UL'],[[add(st,[0,-.01*L]),fromHV(G,soft.UL)]],["G'","Na'"].filter(k=>P[k]).map(k=>P[k]));
-  const me=P["Me'"],lo=half(['LL',"B'","Pog'","Me'"],[[add(st,[0,.01*L]),fromHV(G,soft.LL)]],[[-.05,.3],[-.4,.3],[.3,.3],[-.5,0]].map(([a,b])=>add(me,[G.dir*a*L,b*L])));
-  FIELD={up,lo,y:st[1]};return FIELD}
-function solve(A,B){const n=A.length,M=A.map((r,i)=>[...r,B[i][0],B[i][1]]);
-  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];const d=M[c][c]||1e-12;
-    for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c]/d;if(f)for(let k=c;k<n+2;k++)M[r][k]-=f*M[c][k]}}
-  return M.map((r,i)=>[r[n]/r[i],r[n+1]/r[i]])}
-function fieldIn(F,p){let x=0,y=0;const {C,Wt,s2}=F;for(let i=0;i<C.length;i++){const dx=p[0]-C[i][0],dy=p[1]-C[i][1],g=Math.exp(-(dx*dx+dy*dy)/s2);if(g<1e-5)continue;x+=Wt[i][0]*g;y+=Wt[i][1]*g}return [x,y]}
-function fieldAt(p,which){if(!FIELD)return [0,0];return fieldIn((which||(p[1]<FIELD.y?'up':'lo'))==='up'?FIELD.up:FIELD.lo,p)}
+const STEP=.008,NEAR=.06,FAR=.35,BLUR=.022,CORNER=.2;   // 都是 L（鼻尖到頦下點）的倍數
+const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function track(G){                                    // 輪廓線 → 等距的點；沒有輪廓線時用軟組織點連成的線
+  const P=G.P,L=G.L,y0=(P["Na'"]||P.Pn)[1]-.2*L,y1=P["Me'"][1]+.35*L;
+  let raw=(side().profile||[]).filter(p=>p[1]>y0&&p[1]<y1);
+  if(raw.length<2)raw=["Na'",...KEYS].filter(k=>P[k]).map(k=>P[k]);
+  if(raw[0][1]>raw[raw.length-1][1])raw=raw.slice().reverse();
+  const out=[raw[0].slice()],step=STEP*L;let left=step;
+  for(let i=1;i<raw.length;i++){
+    let a=raw[i-1],d=dist(a,raw[i]);
+    while(d>=left){a=add(a,mul(sub(raw[i],a),left/d));out.push(a);d=dist(a,raw[i]);left=step}
+    left-=d}
+  return out}
+function nearest(line,p){let k=0,best=Infinity;line.forEach((q,i)=>{const d=dist(p,q);if(d<best){best=d;k=i}});return k}
+function lipSeam(G,line){                             // 唇縫＝上唇最凸和下唇最凸之間，輪廓最凹的那一點
+  const a=nearest(line,G.P.UL),b=nearest(line,G.P.LL);
+  if(b-a<4)return nearest(line,G.P.Stms||mul(add(G.P.UL,G.P.LL),.5));
+  let k=a+2;for(let i=a+2;i<=b-2;i++)if(line[i][0]*G.dir<line[k][0]*G.dir)k=i;
+  return k}
+function spread(line,from,to,knots){                  // 每個輪廓點的移動量；knots＝[第幾點, 移動量]
+  const ks=[];knots.forEach(k=>{if(!ks.length||k[0]>ks[ks.length-1][0])ks.push(k)});
+  const out=[];
+  for(let i=from;i<=to;i++){
+    const n=ks.findIndex(k=>k[0]>=i);
+    if(n<0)out.push(ks[ks.length-1][1]);
+    else if(n===0||ks[n][0]===i)out.push(ks[n][1]);
+    else{const [i0,d0]=ks[n-1],[i1,d1]=ks[n],t=smooth((i-i0)/(i1-i0));out.push(add(mul(d0,1-t),mul(d1,t)))}}
+  return out}
+function buildField(G){
+  const {soft}=softHV(G),P=G.P,L=G.L,line=track(G),m=lipSeam(G,line),seam=line[m],last=line.length-1;
+  const px=k=>fromHV(G,soft[k]||[0,0]),knot=k=>[nearest(line,P[k]),px(k)];
+  // 上下唇的分界：從唇縫往臉裡面是水平線，往前面走在兩唇中間
+  const mid=mul(add(P.UL,P.LL),.5),run=(mid[0]-seam[0])*G.dir,slope=run>.01*L?Math.max(-1,Math.min(1,(mid[1]-seam[1])/run)):0;
+  const cutY=x=>seam[1]+Math.max(0,(x-seam[0])*G.dir)*slope;
+  // 兩唇在唇縫的移動：拉開就讓它張開；會重疊的話，兩邊各退一半剛好碰在一起
+  let up=px('UL'),lo=px('LL');const n=unit([slope*G.dir,-1]),gap=dot(sub(up,lo),n);
+  if(gap<0){up=add(up,mul(n,-gap/2));lo=add(lo,mul(n,gap/2))}
+  const tip=nearest(line,P.Pn),bridge=P["Na'"]?nearest(line,P["Na'"]):0,me=nearest(line,P["Me'"]);
+  const upper=[[Math.round((bridge+tip)/2),[0,0]],...['Pn','Cm','Sn',"A'",'UL'].filter(k=>P[k]).map(knot).filter(k=>k[0]<m),[m,up]];
+  const lower=[[m,lo],...['LL',"B'","Pog'","Me'"].filter(k=>P[k]).map(knot).filter(k=>k[0]>m),[me+Math.round(.4/STEP),[0,0]]];
+  FIELD={L,line,m,dir:G.dir,cutY,seam,up:{pts:line.slice(0,m+1),d:spread(line,0,m,upper)},lo:{pts:line.slice(m),d:spread(line,m,last,lower)}};
+  return FIELD}
+const partOf=p=>p[1]<FIELD.cutY(p[0])?'up':'lo';
+function halfAt(p,w){                                 // 只看上段（up）或下段（lo）時，p 這一點的移動量
+  const H=FIELD[w],L=FIELD.L,s2=2*BLUR*BLUR*L*L;let x=0,y=0,sum=0,near=Infinity;
+  const D=H.pts.map(q=>{const a=q[0]-p[0],b=q[1]-p[1],d=a*a+b*b;if(d<near)near=d;return d});
+  const fall=1-smooth((Math.sqrt(near)/L-NEAR)/(FAR-NEAR));if(fall<=0)return [0,0];
+  D.forEach((d,i)=>{const g=Math.exp((near-d)/s2);if(g<1e-4)return;sum+=g;x+=H.d[i][0]*g;y+=H.d[i][1]*g});
+  return [x/sum*fall,y/sum*fall]}
+function fieldAt(p,which){
+  if(!FIELD)return [0,0];
+  const w=which||partOf(p),L=FIELD.L,own=halfAt(p,w);
+  // 越靠近嘴角，上下唇越黏在一起（嘴巴只在嘴角前面張開）
+  const back=(FIELD.seam[0]-p[0])*FIELD.dir/L,k=.5*smooth(back/CORNER)*(1-smooth(Math.abs(p[1]-FIELD.cutY(p[0]))/(.2*L)));
+  return k>0?add(mul(own,1-k),mul(halfAt(p,w==='up'?'lo':'up'),k)):own}
+function cross(a,b,c,d){                              // 線段 ab 和 cd 的交點
+  const r=sub(b,a),s=sub(d,c),k=r[0]*s[1]-r[1]*s[0];if(!k)return null;
+  const q=sub(c,a),t=(q[0]*s[1]-q[1]*s[0])/k,u=(q[0]*r[1]-q[1]*r[0])/k;
+  return t>=0&&t<=1&&u>=0&&u<=1?add(a,mul(r,t)):null}
+function movedLine(t){                                // 模擬後的輪廓：上段＋唇縫＋下段
+  const F=FIELD,move=w=>F[w].pts.map(p=>add(p,mul(fieldAt(p,w),t)));
+  let A=move('up'),B=move('lo');const step=STEP*F.L,open=dist(A[A.length-1],B[0]),n=Math.round(.1/STEP);
+  if(open<step*.3)return [...A,...B.slice(1)];
+  find:for(let i=Math.max(1,A.length-n);i<A.length;i++)for(let j=Math.min(n,B.length-1);j>0;j--){      // 兩唇的線交叉時，只留外面那一段
+    const x=cross(A[i-1],A[i],B[j-1],B[j]);if(x){A=[...A.slice(0,i),x];B=[x,...B.slice(j)];break find}}
+  const a=A[A.length-1],b=B[0],k=Math.floor(dist(a,b)/step),link=[...Array(k)].map((_,i)=>add(a,mul(sub(b,a),(i+1)/(k+1))));
+  const all=[...A,...link,...B],from=A.length-5,to=A.length+k+4;       // 接起來的地方稍微磨圓
+  for(let r=0;r<4;r++){const old=all.slice();for(let i=Math.max(1,from);i<Math.min(all.length-1,to);i++)all[i]=add(mul(old[i],.5),mul(add(old[i-1],old[i+1]),.25))}
+  return all}
 // ---------- 畫面 ----------
 let GS=0,BR=100,CT=100,M=null,img=null,cv,cx,view={s:1,x:0,y:0},FIT=1,T=1,morph=true,lines=true,REG=null,dragH=null;
 function css(){if(document.getElementById('simCss'))return;const st=document.createElement('style');st.id='simCss';st.textContent=`#simTool{position:fixed;inset:0;z-index:310;background:#111827;display:flex;color:#e5e7eb;font-size:13px}
@@ -100,7 +156,7 @@ async function open(){const src=(typeof images!=='undefined'&&images.f4)||'';if(
   M.querySelector('#smT').oninput=e=>{T=+e.target.value/100;draw()};
   const setBC=(b,c,g)=>{GS=g||0;BR=b;CT=c;M.querySelector('#smB').value=b;M.querySelector('#smC').value=c;draw()};
   M.querySelector('#smB').oninput=e=>{BR=+e.target.value;draw()};M.querySelector('#smC').oninput=e=>{CT=+e.target.value;draw()};
-  M.querySelector('#smSil').onclick=()=>setBC(70,400,1);M.querySelector('#smNor').onclick=()=>setBC(100,100);
+  M.querySelector('#smSil').onclick=()=>setBC(0,400,1);M.querySelector('#smNor').onclick=()=>setBC(100,100);
   M.querySelector('#smLip').onchange=e=>{SM.lip=e.target.value;save();update()};
   M.querySelector('#smReset').onclick=()=>{HN.forEach(n=>SM.off[n]=[0,0]);save();update()};
   bind();window.addEventListener('resize',()=>{if(M.style.display!=='none'){fit(true);draw()}})}
@@ -124,23 +180,38 @@ function region(G){if(REG&&REG.img===img)return REG;const P=G.P,ks=KEYS.filter(k
   x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(img.naturalWidth,x1);y1=Math.min(img.naturalHeight,y1);
   const s=Math.min(1,1000/Math.max(x1-x0,y1-y0)),c=document.createElement('canvas');c.width=Math.round((x1-x0)*s);c.height=Math.round((y1-y0)*s);
   c.getContext('2d').drawImage(img,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);REG={img,c,x0,y0,x1,y1,s};return REG}
-function drawWarp(c,G,t,sc){['up','lo'].forEach(w=>{const R=region(G);c.save();c.beginPath();if(w==='up')c.rect(R.x0,R.y0,R.x1-R.x0,FIELD.y-R.y0);else c.rect(R.x0,FIELD.y,R.x1-R.x0,R.y1-FIELD.y);c.clip();warpHalf(c,G,t,sc,w);c.restore()})}
-function warpHalf(c,G,t,sc,w){const ee=1.2/sc,R=region(G),N=26,W=R.x1-R.x0,H=R.y1-R.y0,V=[];
+// 照片切成上、下兩張（在唇縫分開），各自變形後疊回去
+function halves(R){
+  const key=FIELD.seam.join()+FIELD.cutY(FIELD.seam[0]+FIELD.dir*100);if(R.key===key)return R;R.key=key;
+  ['up','lo'].forEach(w=>{const c=document.createElement('canvas'),g=c.getContext('2d'),far=w==='up'?R.y0-9:R.y1+9,pad=(w==='up'?.7:-.7)/R.s;
+    c.width=R.c.width;c.height=R.c.height;g.setTransform(R.s,0,0,R.s,-R.x0*R.s,-R.y0*R.s);
+    g.beginPath();g.moveTo(R.x0,far);[R.x0,FIELD.seam[0],R.x1].forEach(x=>g.lineTo(x,FIELD.cutY(x)+pad));g.lineTo(R.x1,far);g.clip();
+    g.setTransform(1,0,0,1,0,0);g.drawImage(R.c,0,0);R[w]=c});
+  // 嘴巴前面的背景顏色（嘴唇張開時補在前面的空隙）
+  const x=Math.max(R.x0,Math.min(R.x1-2,FIELD.seam[0]+FIELD.dir*.3*FIELD.L)),q=R.c.getContext('2d').getImageData(Math.round((x-R.x0)*R.s),Math.round((FIELD.cutY(x)-R.y0)*R.s),1,1).data;
+  R.air=`rgb(${q[0]},${q[1]},${q[2]})`;return R}
+function fillGap(c,t){                                // 兩唇拉開的空隙：裡面是口腔（暗色），唇縫前面是背景
+  const L=FIELD.L,d=FIELD.dir,x0=FIELD.seam[0],R=REG;
+  [[-FAR*L,0,'#24110f'],[0,FAR*L,R.air]].forEach(([from,to,col])=>{const A=[],B=[];
+    for(let i=0;i<=16;i++){const x=x0+d*(from+(to-from)*i/16),p=[x,FIELD.cutY(x)];A.push(add(p,mul(fieldAt(p,'up'),t)));B.push(add(p,mul(fieldAt(p,'lo'),t)))}
+    c.fillStyle=col;c.beginPath();[...A,...B.reverse()].forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.fill()})}
+function drawWarp(c,G,t,sc){halves(region(G));fillGap(c,t);['lo','up'].forEach(w=>warpHalf(c,G,t,sc,w))}
+function warpHalf(c,G,t,sc,w){const ee=1.2/sc,R=region(G),N=36,W=R.x1-R.x0,H=R.y1-R.y0,V=[];
   for(let j=0;j<=N;j++){V.push([]);for(let i=0;i<=N;i++){const p=[R.x0+W*i/N,R.y0+H*j/N],edge=i===0||j===0||i===N||j===N,d=edge?[0,0]:mul(fieldAt(p,w),t);V[j].push({s:p,d:add(p,d)})}}
-  const tri=(a,b,e)=>{const [x0,y0]=a.s,[x1,y1]=b.s,[x2,y2]=e.s,[u0,v0]=a.d,[u1,v1]=b.d,[u2,v2]=e.d,den=(x0*(y1-y2)+x1*(y2-y0)+x2*(y0-y1));if(!den)return;
+  const cell=H/N,mine=p=>w==='up'?p[1]<FIELD.cutY(p[0])+cell:p[1]>FIELD.cutY(p[0])-cell,still=q=>Math.abs(q.d[0]-q.s[0])+Math.abs(q.d[1]-q.s[1])<.05;
+  const tri=(a,b,e)=>{if(!(mine(a.s)||mine(b.s)||mine(e.s))||(still(a)&&still(b)&&still(e)))return;const [x0,y0]=a.s,[x1,y1]=b.s,[x2,y2]=e.s,[u0,v0]=a.d,[u1,v1]=b.d,[u2,v2]=e.d,den=(x0*(y1-y2)+x1*(y2-y0)+x2*(y0-y1));if(!den)return;
     const A=(u0*(y1-y2)+u1*(y2-y0)+u2*(y0-y1))/den,B=(v0*(y1-y2)+v1*(y2-y0)+v2*(y0-y1))/den,Cc=(u0*(x2-x1)+u1*(x0-x2)+u2*(x1-x0))/den,D=(v0*(x2-x1)+v1*(x0-x2)+v2*(x1-x0))/den,
       E=(u0*(x1*y2-x2*y1)+u1*(x2*y0-x0*y2)+u2*(x0*y1-x1*y0))/den,F=(v0*(x1*y2-x2*y1)+v1*(x2*y0-x0*y2)+v2*(x0*y1-x1*y0))/den;
     const cxm=(u0+u1+u2)/3,cym=(v0+v1+v2)/3,ex=(u,v)=>{const dx=u-cxm,dy=v-cym,l=Math.hypot(dx,dy)||1;return [u+dx/l*ee,v+dy/l*ee]};
     c.save();c.beginPath();c.moveTo(...ex(u0,v0));c.lineTo(...ex(u1,v1));c.lineTo(...ex(u2,v2));c.closePath();c.clip();c.transform(A,B,Cc,D,E,F);
-    c.drawImage(R.c,R.x0,R.y0,W,H);c.restore()};
+    c.drawImage(R[w],R.x0,R.y0,W,H);c.restore()};
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=V[j][i],b=V[j][i+1],d=V[j+1][i],e=V[j+1][i+1];tri(a,b,e);tri(a,e,d)}}
 function render(c,sc,ox,oy,t,opt){c.setTransform(sc,0,0,sc,ox,oy);const G=geo();c.filter=`${GS?'grayscale(1) ':''}brightness(${BR}%) contrast(${CT}%)`;c.drawImage(img,0,0);
   if(G&&morph&&t>0&&FIELD)drawWarp(c,G,t,sc);c.filter='none';if(!G)return;
   const pr=side().profile||[],lw=2/sc;
-  if(lines&&pr.length>1){const line=(f,col,dash)=>{c.strokeStyle=col;c.lineWidth=lw;c.setLineDash(dash?[8/sc,6/sc]:[]);c.beginPath();pr.forEach((p,i)=>{const q=f(p);i?c.lineTo(...q):c.moveTo(...q)});c.stroke();c.setLineDash([])};
-    const y0=(G.P["Na'"]||G.P.Pn)[1]-.2*G.L,y1=G.P["Me'"][1]+.35*G.L,inR=p=>p[1]>y0&&p[1]<y1;
-    const prr=pr.filter(inR);if(prr.length>1){const L2=(f,col,dash)=>{c.strokeStyle=col;c.lineWidth=lw;c.setLineDash(dash?[8/sc,6/sc]:[]);c.beginPath();prr.forEach((p,i)=>{const q=f(p);i?c.lineTo(...q):c.moveTo(...q)});c.stroke();c.setLineDash([])};
-      L2(p=>p,'rgba(251,146,60,.95)',t>0);if(t>0)L2(p=>add(p,mul(fieldAt(p),t)),'rgba(96,165,250,.95)')}}
+  if(lines&&pr.length>1&&FIELD){
+    const stroke=(pts,col,dash)=>{c.strokeStyle=col;c.lineWidth=lw;c.lineJoin='round';c.setLineDash(dash?[8/sc,6/sc]:[]);c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke();c.setLineDash([])};
+    stroke(FIELD.line,'rgba(251,146,60,.95)',t>0);if(t>0)stroke(movedLine(t),'rgba(96,165,250,.95)')}
   if(opt&&opt.noHandles)return;
   HN.forEach(n=>{const b0=parent[n]?add(G.base[n],SM.off[parent[n]]):G.base[n],p=hpos(G,n);
     c.strokeStyle='rgba(250,204,21,.8)';c.lineWidth=1.5/sc;c.beginPath();c.arc(G.base[n][0],G.base[n][1],6/sc,0,7);c.stroke();
