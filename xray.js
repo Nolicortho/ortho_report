@@ -153,7 +153,7 @@
         const m = /^(-?[\d.]+)±([\d.]+)$/.exec(r.norm), v = parseFloat(r.v), isNum = /^[+-]?[\d.]+$/.test(String(r.v));
         const off = m && isNum ? (v > +m[1] + +m[2] ? 'high' : v < m[1] - m[2] ? 'low' : 'ok') : '';
         const label = /^角/.test(r.name) ? say('td', ['Angle ' + r.name[1], r.name]) : el('td', '', r.name);
-        return el('tr', '', label, el('td', 'v ' + off, (isNum ? `${v} ${r.unit}` : String(r.v)) + (off === 'high' ? ' ↑' : off === 'low' ? ' ↓' : '')), el('td', 'n', r.norm));
+        return el('tr', '', label, el('td', 'v', el('span', 'val ' + off, (isNum ? `${v} ${r.unit}` : String(r.v)) + (off === 'high' ? ' ↑' : off === 'low' ? ' ↓' : ''))), el('td', 'n', r.norm));
       })));
     });
     return t;
