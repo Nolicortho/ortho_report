@@ -159,8 +159,110 @@
     const tool = window[m.global];
     if (!tool) return R.notice(m.name, ['This part did not load. Please refresh the page and try again.', '這個功能沒有載入成功，請重新整理網頁再試一次。']);
     m.open(tool, C, window.ReportHost);
+    setupSide(document.querySelector(m.root));
     spaceBox();
   }
+
+  // ---------- 滑出式側欄：平常收在右邊，滑鼠靠近右緣或點拉耳才滑出來。畫布大小不變 ----------
+  const TOOLS = '#faceTool, #vtoTool, #simTool, #btTool', WAIT = 260;
+  let pinned = false, inside = false, timer = 0, opened = 0, chosen = null;
+  const shownSide = () => [...document.querySelectorAll('.side')].find(s => s.closest(TOOLS)?.style.display !== 'none');
+  const typing = side => {                            // 正在輸入數字、選下拉選單：先不要收。拉桿、勾選框不算；選單選好了也不算
+    const e = document.activeElement;
+    return side.contains(e) && e !== chosen && e.matches('input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea');
+  };
+  function sideText() {                               // 按鈕的字和箭頭（換語言、開關、固定時更新）
+    document.querySelectorAll('.side-tab').forEach(tab => {
+      const on = tab.parentElement.matches('.open, .pinned'), label = I.t(on ? ['Hide panel', '收起側欄'] : ['Show panel', '打開側欄']);
+      tab.textContent = on ? '›' : '‹';
+      tab.title = label;
+      tab.setAttribute('aria-label', label);
+      tab.setAttribute('aria-expanded', on);
+    });
+    document.querySelectorAll('.side-pin').forEach(pin => {
+      pin.textContent = I.t(pinned ? ['Pinned', '已固定'] : ['Pin', '固定']);
+      pin.title = I.t(pinned ? ['Hide the panel again when the mouse leaves', '改回滑鼠移開就收起'] : ['Keep the panel open', '讓側欄一直開著']);
+      pin.classList.toggle('on', pinned);
+      pin.setAttribute('aria-pressed', pinned);
+    });
+  }
+  function keepSide() { clearTimeout(timer); timer = 0; }
+  function openSide(side) {
+    keepSide();
+    if (!side || side.classList.contains('open')) return;
+    side.classList.add('open');
+    opened = performance.now();
+    sideText();
+  }
+  function closeSide(side) {
+    keepSide();
+    if (!side) return;
+    side.classList.remove('open');
+    sideText();
+  }
+  function leaveSide() {                              // 滑鼠離開：等一下再收，邊緣的按鈕才不會閃
+    const side = shownSide();
+    if (timer || pinned || !side || !side.classList.contains('open')) return;
+    timer = setTimeout(() => {
+      timer = 0;
+      if (!inside && !pinned && !typing(side)) closeSide(side);
+    }, WAIT);
+  }
+  function setPin(on) {                               // 四個工具一起固定
+    pinned = on;
+    document.querySelectorAll('.side').forEach(s => s.classList.toggle('pinned', on));
+    sideText();
+  }
+  function setupSide(root) {
+    const side = root && root.querySelector('.side');
+    if (!side) return;
+    if (!side.querySelector('.side-tab')) {
+      const tab = document.createElement('button'), bar = document.createElement('div'), pin = document.createElement('button'), edge = document.createElement('div');
+      tab.className = 'side-tab';
+      bar.className = 'side-bar';
+      pin.className = 'side-pin';
+      edge.className = 'side-edge';
+      tab.onclick = () => {
+        if (!side.matches('.open, .pinned')) return openSide(side);
+        if (performance.now() - opened < 400) return;             // 滑鼠一靠近就打開了，這一下點擊不要又把它收起來
+        setPin(false);
+        closeSide(side);
+      };
+      pin.onclick = () => {
+        side.classList.add('open');
+        setPin(!pinned);
+      };
+      bar.append(pin);
+      side.prepend(tab, bar);
+      root.append(edge);
+    }
+    inside = false;
+    keepSide();
+    document.querySelectorAll('.side').forEach(s => s.classList.remove('open'));
+    setPin(pinned);
+  }
+  window.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || e.buttons) return;           // 正在拖模型、畫線、拉拉桿：側欄不要動
+    const side = shownSide();
+    inside = !!(side && e.target.closest && e.target.closest('.side, .side-edge'));
+    if (inside) openSide(side);
+    else leaveSide();
+  }, true);
+  document.documentElement.addEventListener('pointerleave', e => {
+    if (e.pointerType === 'touch' || e.buttons) return;
+    inside = false;
+    leaveSide();
+  });
+  window.addEventListener('pointerdown', e => {       // 點畫布就收起；畫布自己的動作照常
+    if (e.target.closest && e.target.closest('.cv') && !pinned) closeSide(shownSide());
+  }, true);
+  document.addEventListener('focusin', () => { chosen = null; });
+  document.addEventListener('focusout', () => { if (!inside) leaveSide(); });
+  document.addEventListener('change', e => {
+    if (e.target.tagName !== 'SELECT') return;
+    chosen = e.target;
+    if (!inside) leaveSide();
+  });
 
   let spaceOn = false;
   function spaceBox() {                               // Bolton 面板每次重畫後，把診斷的空間放回最下面
@@ -180,7 +282,7 @@
 
   function relang() {                                 // 切換語言：文字換掉、圖重畫，縮放和模擬的數字都不變
     document.documentElement.lang = I.lang === 'en' ? 'en' : 'zh-Hant';
-    ToolsI18N.use(I.lang); spaceBox(); window.dispatchEvent(new Event('resize'));
+    ToolsI18N.use(I.lang); sideText(); spaceBox(); window.dispatchEvent(new Event('resize'));
   }
 
   document.getElementById('wait').textContent = I.t(['Loading…', '載入中…']);

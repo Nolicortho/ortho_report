@@ -1,5 +1,5 @@
 /* 治療計畫的小浮層：右上角「Tx Plan」或 P 鍵開關，Esc 收起。
-   內容只來自 ReportPack.extractTxPlan()（pack.js），那裡已經排除費用、生日、簽名和同意書。
+   內容只來自 ReportPack.extractTxPlan()（pack.js），只有 Diagnosis summary 的治療計畫，已經排除費用、生日、簽名和同意書。
    直接拖 JSON 和打開 .nolic 都走同一條路。 */
 (function () {
   const box = document.getElementById('txPlan'), button = document.getElementById('btnTx');
@@ -19,12 +19,6 @@
       ul.append(li);
     });
     return ul;
-  };
-  const chips = o => {
-    const row = el('p', '', 'tx-chips');
-    ReportPack.LEVELS.filter(x => o.level.includes(x[0])).forEach(x => row.append(el('span', x)));
-    ReportPack.METHODS.filter(x => o.method.includes(x[0])).forEach(x => row.append(el('span', x, 'main')));
-    return row;
   };
   function finish(f) {                                // 結束時的咬合關係（治療目標）
     const row = (name, r, l) => {
@@ -56,13 +50,11 @@
       return;
     }
     plan.options.forEach((o, i) => {
-      const marks = o.level.length + o.method.length, goal = Object.keys(o.finish).length;
-      if (!marks && !goal && !o.plan.length && !o.notes.length) return;
+      const goal = Object.keys(o.finish).length;
+      if (!goal && !o.notes.length) return;
       const part = el('section');
       part.append(el('h3', [`Option ${i + 1}`, `選項${'一二'[i]}`]));
-      if (marks) part.append(chips(o));
-      if (o.plan.length) part.append(list(o.plan));
-      if (o.notes.length) part.append(el('h4', ['Clinical notes', '臨床備註']), list(o.notes));
+      if (o.notes.length) part.append(list(o.notes));
       if (goal) part.append(el('h4', ['Finish position', '治療目標（結束時的咬合）']), finish(o.finish));
       box.append(part);
     });

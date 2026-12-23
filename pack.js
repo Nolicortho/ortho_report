@@ -87,70 +87,36 @@
   const cleanLines = lines => lines.filter(x => !isPrivate(x));
   const cleanText = html => cleanLines(linesOf(html)).join(' ');
 
-  // ---------- 治療計畫：只挑臨床內容 ----------
-  // 白名單。費用（opt_fee、fee_…、c_fee_…）、生日、簽名、同意書的欄位都不在裡面，不會讀
-  const LEVELS = [['Simple', '簡單'], ['Moderate', '中等'], ['Difficult', '困難'], ['Special', '特殊']];
-  const METHODS = [['Extraction', '拔牙'], ['Non-extraction', '不拔牙'], ['TADs', '骨釘'], ['Orthognathic surgery', '正顎手術']];
+  // ---------- 治療計畫：只挑 Diagnosis summary 裡的項目 ----------
+  // 只讀診斷頁的治療計畫文字（tx_opt1、tx_opt2）和 Finish position（fp1_…、fp2_…）。
+  // 計畫書的方案長文和勾選、費用（opt_fee、fee_…、c_fee_…）、生日、簽名、同意書都不讀
   const CLASSES = ['I', 'II', 'III', 'X'];
-  const TICKS = { total: 57, first: 33 };             // 計畫書的 ☐ 在病例裡只記「第幾個」：全部 57 個，選項一從第 33 個開始
-  const BLANKS = [                                    // 計畫書原本就印好、還沒改過的句子＝沒有填
-    '兒童青少年第一階段矯正 or 局部矯正 or 全口矯正',
-    '矯正裝置：功能矯正裝置 or 固定式矯正裝置 or 隱形矯正裝置',
-    '前置作業：', '矯正需求：',
-    '※可能需要右上/右下/左上/左下骨釘',
-    '※療程中須配合配戴橡皮筋，若配合程度不佳會影響矯正成果。',
-    '※前牙區牙齦較薄，若有牙齦萎縮現象則須牙周手術補肉。',
-    '※需要調整上顎or下顎前牙牙齒大小、外型。',
-    '※其他區域咬合維持不動。',
-    '※治療結束後沒有維持器。',
-  ];
-  const HOLDERS = BLANKS.slice(0, 5).concat(BLANKS[7]);        // 這幾句還沒選好就是空的，單獨留著沒有意思
-  function planLines(html) {
-    const lines = linesOf(html);
-    if (lines.every(x => BLANKS.includes(x))) return [];
-    return lines.filter(x => !HOLDERS.includes(x));
-  }
-  function checkedPlan(plan) {                        // 打包檔裡已經整理好的計畫：再檢查一次，只留認得的項目
-    const strings = (list, allowed) => (Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && (!allowed || allowed.includes(x)));
-    const names = list => list.map(x => x[0]);
+  function checkedPlan(plan) {                        // 再檢查一次，只留認得的項目。舊打包檔裡的 level、method、plan 直接忽略
+    const strings = list => (Array.isArray(list) ? list : []).filter(x => typeof x === 'string');
     const options = (plan && Array.isArray(plan.options) ? plan.options : []).slice(0, 2).map(o => {
       const f = (o && o.finish) || {}, finish = {};
       ['canR', 'canL', 'molR', 'molL'].forEach(k => {
         if (CLASSES.includes(f[k])) finish[k] = f[k];
       });
-      return {
-        level: strings(o && o.level, names(LEVELS)),
-        method: strings(o && o.method, names(METHODS)),
-        plan: cleanLines(strings(o && o.plan)),
-        notes: cleanLines(strings(o && o.notes)),
-        finish,
-      };
+      return { notes: cleanLines(strings(o && o.notes)), finish };
     });
-    const filled = o => o.level.length || o.method.length || o.plan.length || o.notes.length || Object.keys(o.finish).length;
+    const filled = o => o.notes.length || Object.keys(o.finish).length;
     return options.some(filled) ? { options } : null;
   }
-  function extractTxPlan(data) {                      // 沒有填治療計畫就回傳 null
+  function extractTxPlan(data) {                      // Diagnosis summary 沒有填治療計畫就回傳 null
     if (!data) return null;
     if (data.txPlan) return checkedPlan(data.txPlan);
-    const edits = data.edits || {}, inputs = data.inputs || {}, chk = Array.isArray(data.chk) ? data.chk : [];
-    const ticked = (option, from, list) => list.map(x => x[0]).filter((name, i) =>
-      chk.length === TICKS.total && chk[TICKS.first + option * 8 + from + i] === '☑');
+    const edits = data.edits || {}, inputs = data.inputs || {};
     return checkedPlan({
-      options: [0, 1].map(i => {
-        const n = i + 1;
-        return {
-          level: ticked(i, 0, LEVELS),
-          method: ticked(i, 4, METHODS),
-          plan: planLines(edits['plan_opt' + n]),
-          notes: linesOf(edits['tx_opt' + n]),
-          finish: { canR: inputs[`fp${n}_can_r`], canL: inputs[`fp${n}_can_l`], molR: inputs[`fp${n}_mol_r`], molL: inputs[`fp${n}_mol_l`] },
-        };
-      }),
+      options: [1, 2].map(n => ({
+        notes: linesOf(edits['tx_opt' + n]),
+        finish: { canR: inputs[`fp${n}_can_r`], canL: inputs[`fp${n}_can_l`], molR: inputs[`fp${n}_mol_r`], molL: inputs[`fp${n}_mol_l`] },
+      })),
     });
   }
   function hiddenLines(data) {                        // 治療計畫裡有幾行因為費用或個資沒有放進去
     const edits = (data && data.edits) || {};
-    return [1, 2].flatMap(n => [...planLines(edits['plan_opt' + n]), ...linesOf(edits['tx_opt' + n])]).filter(isPrivate).length;
+    return [1, 2].flatMap(n => linesOf(edits['tx_opt' + n])).filter(isPrivate).length;
   }
 
   // ---------- 環口、側顱 X 光和空間分析的診斷 ----------
@@ -202,7 +168,7 @@
     return {
       images: data.images, face: data.face, sim: data.sim, ceph: data.ceph, bolton: data.bolton, vto: safeNames(data.vto),
       pano, findings: findings(data),                 // 環口、側顱 X 光的診斷和數據（只挑需要的幾項，不會放整份診斷）
-      txPlan: extractTxPlan(data),                    // 治療計畫：只有臨床內容
+      txPlan: extractTxPlan(data),                    // 治療計畫：只有 Diagnosis summary 的項目
       inputs: { f_name: i.f_name, f_age: i.f_age, f_sex: i.f_sex, f_sheet: i.f_sheet },
     };
   }
@@ -260,5 +226,5 @@
     return { data, stl };
   }
 
-  root.ReportPack = { pack, unpack, inspect, slim, findings, extractTxPlan, hiddenLines, isPrivate, PICK, LEVELS, METHODS };
+  root.ReportPack = { pack, unpack, inspect, slim, findings, extractTxPlan, hiddenLines, isPrivate, PICK };
 })(typeof window !== 'undefined' ? window : globalThis);

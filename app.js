@@ -1,7 +1,7 @@
 /* 主程式：讀檔 → 分頁 → 打開各功能。病人資料只放在記憶體裡（變數 current），按「結束」或關掉網頁就清掉。 */
 // 版本號：只改這一行。格式 v年.月.日，同一天再更新就在後面加 .1、.2。
 // 更新時，index.html 和 tools.html 裡的 ?v= 也要一起改，瀏覽器才不會用舊檔。
-window.REPORT_VERSION = 'v2026.12.23.1';
+window.REPORT_VERSION = 'v2026.12.23.2';
 
 (function () {
   const $ = id => document.getElementById(id);
