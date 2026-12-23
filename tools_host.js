@@ -85,13 +85,17 @@
     if (e.target.closest('#faceTool')) facePts = clone(window.FaceTool.state);
     send(e.target, copy('mousedown', e, b));
   }, true);
+  function pens() {                                     // 現在看得到的工具的畫筆
+    const list = [['#simTool', window.SimTool?.pen], ['#btTool', window.ModelShow?.pen]];
+    return list.filter(([root, pen]) => pen && document.querySelector(root)?.getClientRects().length).map(([, pen]) => pen);
+  }
   window.addEventListener('keydown', e => {
     if (parent.TxPlan.key(e)) {                                                              // P、Esc：治療計畫的浮層
       e.preventDefault();
       e.stopImmediatePropagation();
       return;
     }
-    window.SimTool?.pen?.key(e);                                                             // 側貌模擬的畫筆：Esc、Ctrl+Z
+    pens().forEach(pen => pen.key(e));                                                       // 側貌模擬、模型的畫筆：Esc、Ctrl+Z
     if (!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) e.stopImmediatePropagation();      // 放點、刪點、Esc 關閉工具等快捷鍵都不用
   }, true);
 
@@ -106,7 +110,7 @@
     if (fingers.size === 1) e.target.dispatchEvent(copy('mousedown', e, 0));
     else if (fingers.size === 2) {
       const [a] = fingers.values();
-      window.SimTool?.pen?.abort();                                                         // 要縮放，不是畫線
+      pens().forEach(pen => pen.abort());                                                   // 要縮放，不是畫線
       e.target.dispatchEvent(copy('mousemove', { clientX: a.x + 5, clientY: a.y }, 0));     // 先算成拖曳再放開，才不會多放一個點
       window.dispatchEvent(copy('mouseup', { clientX: a.x + 5, clientY: a.y }, 0));
       pinch = Math.hypot(a.x - e.clientX, a.y - e.clientY);

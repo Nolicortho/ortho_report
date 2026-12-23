@@ -1,6 +1,6 @@
 /* 共用畫筆：手繪、直線、箭頭、角度。
    正本在 ortho_suite/suite/web/shared/，用 update_modules.bat 帶到矯正報告的 shared/。
-   現在用在：側貌模擬（sim_tool）、矯正報告的照片檢視（photos.js）。
+   現在用在：側貌模擬（sim_tool）、模型檢視（model_show）、矯正報告的照片檢視（photos.js）。
 
    ・每一筆都存成向量資料，用「照片上的位置」記錄，縮放、平移、匯出時都會跟著照片。
      strokes = [{ type, color, width, px, pts }]
@@ -462,5 +462,5 @@
     return bar;
   }
 
-  window.DrawOverlay = { create, toolbar, defaults, degrees, MODES, COLORS, WIDTHS };
+  window.DrawOverlay = { create, toolbar, defaults, degrees, tag, MODES, COLORS, WIDTHS };
 })();

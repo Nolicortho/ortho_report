@@ -47,7 +47,8 @@
     '在模型上拖曳＝畫線，在空白處拖曳＝轉動模型': 'Drag on the model to draw, on empty space to rotate', '把圖示拖到模型上': 'Drag an icon onto the model', '要放在模型上面': 'Drop it on the model',
     '骨釘露在外面的頭部': 'The visible head of the miniscrew', '骨釘': 'Miniscrew', '貼在牙面上的矯正器': 'Bracket bonded on the tooth', '隱形牙套的附件（attachment）': 'Clear aligner attachment', '附件': 'Attachment',
     '勾橡皮筋用的小扣子（button）': 'Small button for elastics', '舌側扣': 'Button', '墊高咬合的樹脂（bite turbo）': 'Resin that raises the bite (bite turbo)', '咬合墊': 'Bite turbo',
-    '牙齒移動的方向，可以旋轉': 'Direction of tooth movement. Can be rotated', '箭頭': 'Arrow', '兩端都可以拖；靠近骨釘、矯正器、扣子時會自動勾上': 'Drag either end; it hooks onto a nearby miniscrew, bracket or button', '橡皮筋': 'Elastic', '矯正器': 'Bracket',
+    'Open coil spring：套在弓線上的彈簧，把兩邊的牙推開': 'Open coil spring: a spring on the archwire that pushes the teeth on both sides apart',
+    '這裡找不到兩顆牙，請換一個位置': 'Two teeth are needed here. Try another spot', '箭頭': 'Arrow', '兩端都可以拖；靠近骨釘、矯正器、扣子時會自動勾上': 'Drag either end; it hooks onto a nearby miniscrew, bracket or button', '橡皮筋': 'Elastic', '矯正器': 'Bracket',
     'Transpalatal arch：橫過上顎、連接左右大臼齒的鐵線': 'Transpalatal arch: a wire across the palate joining the molars',
     'Nance button：頂在上顎前方黏膜的樹脂，固定大臼齒': 'Nance button: resin resting on the front of the palate, holds the molars',
     'Maxillary skeletal expander：四支骨釘固定在上顎的骨性擴張器': 'Maxillary skeletal expander: fixed to the palate with four miniscrews',
@@ -56,7 +57,7 @@
     '拖兩端可以換接在哪一顆牙': 'Drag either end to attach it to another tooth', '這個裝置連接上下顎，請先按「上下顎都看」': 'This connects both arches. Press "Both arches" first',
     '拖 band 或中間可以調整位置': 'Drag a band or the middle part to adjust', '這個裝置要裝在上顎，請先顯示上顎': 'This goes on the upper arch. Show the upper arch first', '這個裝置要裝在下顎，請先顯示下顎': 'This goes on the lower arch. Show the lower arch first',
     '看的角度': 'View', '看哪一顎': 'Arches',
-    '逆時針轉': 'Turn left', '順時針轉': 'Turn right', '黃色': 'Yellow', '紅色': 'Red', '藍色': 'Blue', '綠色': 'Green', '白色': 'White', '橘色': 'Orange', '細筆': 'Fine', '中筆': 'Medium', '粗筆': 'Thick', '特粗筆': 'Extra thick', '刪除': 'Delete',
+    '逆時針轉': 'Turn left', '順時針轉': 'Turn right', '紅色': 'Red', '白色': 'White', '橘色': 'Orange', '細筆': 'Fine', '中筆': 'Medium', '粗筆': 'Thick', '刪除': 'Delete',
     // VTO
     'X 光片': 'X-ray',
     '照片': 'Photo',

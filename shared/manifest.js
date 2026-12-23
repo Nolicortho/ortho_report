@@ -2,7 +2,7 @@
 window.SHARED_MODULES = [
   {
     "file": "draw_overlay.js",
-    "v": "5923e80528"
+    "v": "1c4294b012"
   },
   {
     "file": "face_tool_v7.js",
@@ -21,8 +21,8 @@ window.SHARED_MODULES = [
     "v": "cde269b4e6"
   },
   {
-    "file": "model_show_v3.js",
-    "v": "36d58d178b"
+    "file": "model_show_v4.js",
+    "v": "1ef9e4aa98"
   },
   {
     "file": "bolton_tool_v16.js",
