@@ -34,7 +34,7 @@ body #btTool tr.on td{background:none}
 /* 模型：右側面板先全部藏起來，再放回結果 */
 #btGrid,#btIns,#btFlip,#btTool .cv>div:last-child{display:none!important}
 #btSc>*{display:none!important}
-#btSc>div:has(>#btOp),#btSc>div:has(>.big){display:block!important}
+#btSc>.bt-views,#btSc>div:has(>.big){display:block!important}
 #btSc>div:has(>[data-a]),#btSc>div:has(>[data-sd]){display:flex!important}
 #btSc>table{display:table!important}
 #btSc>h4,#btSc>h4+table+div,#btSc>h4+table+div+div:not(.tip):not(:has(button)){display:block!important}

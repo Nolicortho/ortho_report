@@ -5,8 +5,8 @@ window.SHARED_MODULES = [
     "v": "95f4afd8a1"
   },
   {
-    "file": "sim_tool_v7.js",
-    "v": "7353b32959"
+    "file": "sim_tool_v8.js",
+    "v": "f62d852f7a"
   },
   {
     "file": "three.min.js",
@@ -17,16 +17,16 @@ window.SHARED_MODULES = [
     "v": "cde269b4e6"
   },
   {
-    "file": "model_show_v1.js",
-    "v": "56e3539e06"
+    "file": "model_show_v2.js",
+    "v": "2654923280"
   },
   {
-    "file": "bolton_tool_v15.js",
-    "v": "9c958e245e"
+    "file": "bolton_tool_v16.js",
+    "v": "acddd32236"
   },
   {
-    "file": "vto_tool_v4.js",
-    "v": "28728b5b13"
+    "file": "vto_tool_v5.js",
+    "v": "70be8ca8ec"
   }
 ];
 window.SHARED_XRAY = [

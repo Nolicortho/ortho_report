@@ -46,6 +46,12 @@
     '骨釘露在外面的頭部': 'The visible head of the miniscrew', '骨釘': 'Miniscrew', '貼在牙面上的矯正器': 'Bracket bonded on the tooth', '隱形牙套的附件（attachment）': 'Clear aligner attachment', '附件': 'Attachment',
     '勾橡皮筋用的小扣子（button）': 'Small button for elastics', '舌側扣': 'Button', '墊高咬合的樹脂（bite turbo）': 'Resin that raises the bite (bite turbo)', '咬合墊': 'Bite turbo',
     '牙齒移動的方向，可以旋轉': 'Direction of tooth movement. Can be rotated', '箭頭': 'Arrow', '兩端都可以拖；靠近骨釘、矯正器、扣子時會自動勾上': 'Drag either end; it hooks onto a nearby miniscrew, bracket or button', '橡皮筋': 'Elastic', '矯正器': 'Bracket',
+    'Transpalatal arch：橫過上顎、連接左右大臼齒的鐵線': 'Transpalatal arch: a wire across the palate joining the molars',
+    'Nance button：頂在上顎前方黏膜的樹脂，固定大臼齒': 'Nance button: resin resting on the front of the palate, holds the molars',
+    'Maxillary skeletal expander：四支骨釘固定在上顎的骨性擴張器': 'Maxillary skeletal expander: fixed to the palate with four miniscrews',
+    'Lingual holding arch：下顎舌側弧線，保持大臼齒的位置': 'Lingual holding arch: a wire behind the lower teeth, holds the molars',
+    '拖 band 或中間可以調整位置': 'Drag a band or the middle part to adjust', '這個裝置要裝在上顎，請先顯示上顎': 'This goes on the upper arch. Show the upper arch first', '這個裝置要裝在下顎，請先顯示下顎': 'This goes on the lower arch. Show the lower arch first',
+    '看的角度': 'View', '看哪一顎': 'Arches',
     '逆時針轉': 'Turn left', '順時針轉': 'Turn right', '黃色': 'Yellow', '紅色': 'Red', '藍色': 'Blue', '綠色': 'Green', '白色': 'White', '橘色': 'Orange', '細筆': 'Fine', '中筆': 'Medium', '粗筆': 'Thick', '特粗筆': 'Extra thick', '刪除': 'Delete',
     // VTO
     'X 光片': 'X-ray',
@@ -95,7 +101,7 @@
     '還缺 ': 'Missing ',
     ' 點：': ' points: ',
     // 模型
-    '模型檢視': 'Models', '上顎透明度': 'Upper arch opacity', '病人右側 R': 'Patient R', '病人左側 L': 'Patient L', '右側': 'Right', '左側': 'Left', '上顎咬合面': 'Upper occlusal', '下顎咬合面': 'Lower occlusal', '咬合面': 'Occlusal',
+    '模型檢視': 'Models', '病人右側 R': 'Patient R', '病人左側 L': 'Patient L', '右側': 'Right', '左側': 'Left', '上顎咬合面': 'Upper occlusal', '下顎咬合面': 'Lower occlusal', '咬合面': 'Occlusal',
     '◀ 側面': '◀ Side', '側面 ▶': 'Side ▶', '上顎': 'Upper', '下顎': 'Lower', '牙位': 'Tooth', '寬度 mm': 'Width mm', '總寬': 'Total width', '近心': 'mesial', '遠心': 'distal', '前牙': 'Anterior',
     'SR（5-5 寬度和）': 'SR (sum of 5-5 widths)', 'SA（牙弓線全長：6 近心 → 對側 6 近心）': 'SA (arch length, mesial 6 to mesial 6)', '正值＝空間不足（deficient）': 'Positive = space deficient', '負值＝空間多（excess）': 'Negative = space excess', '剛好': 'Balanced',
     '左側 Curve of Spee': 'Left Curve of Spee', '右側 Curve of Spee': 'Right Curve of Spee', '右側 11': 'Right 11', '左側 21': 'Left 21', '左 ': 'L ', '右 ': 'R ',
