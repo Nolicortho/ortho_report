@@ -50,6 +50,8 @@
     'Nance button：頂在上顎前方黏膜的樹脂，固定大臼齒': 'Nance button: resin resting on the front of the palate, holds the molars',
     'Maxillary skeletal expander：四支骨釘固定在上顎的骨性擴張器': 'Maxillary skeletal expander: fixed to the palate with four miniscrews',
     'Lingual holding arch：下顎舌側弧線，保持大臼齒的位置': 'Lingual holding arch: a wire behind the lower teeth, holds the molars',
+    'Forsus：上顎大臼齒到下顎犬齒的彈簧推桿，把下顎往前推': 'Forsus: a spring and push rod from the upper molar to the lower canine, guides the lower jaw forward',
+    '拖兩端可以換接在哪一顆牙': 'Drag either end to attach it to another tooth', '這個裝置連接上下顎，請先按「上下顎都看」': 'This connects both arches. Press "Both arches" first',
     '拖 band 或中間可以調整位置': 'Drag a band or the middle part to adjust', '這個裝置要裝在上顎，請先顯示上顎': 'This goes on the upper arch. Show the upper arch first', '這個裝置要裝在下顎，請先顯示下顎': 'This goes on the lower arch. Show the lower arch first',
     '看的角度': 'View', '看哪一顎': 'Arches',
     '逆時針轉': 'Turn left', '順時針轉': 'Turn right', '黃色': 'Yellow', '紅色': 'Red', '藍色': 'Blue', '綠色': 'Green', '白色': 'White', '橘色': 'Orange', '細筆': 'Fine', '中筆': 'Medium', '粗筆': 'Thick', '特粗筆': 'Extra thick', '刪除': 'Delete',

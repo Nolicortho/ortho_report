@@ -46,7 +46,7 @@
 - 暫存用 `localStorage`，名稱是 `LS_KEY + '::vto'`。
 - 要跟病例一起存，就像 `sim_tool` 一樣包住 `collectState`、`loadCase`，資料放在 `vto`。
 
-模型檢視的畫筆、裝置圖示在 `model_show_v2.js`（只畫在畫面上，不會存檔）。要加新的裝置圖示，在這個檔案的 `PARTS` 加一項，再把名稱的英文加進 `tools_i18n.js`。TPA、Nance、MSE、LHA 這類橫跨左右的裝置在 `SPANS`，會照模型的形狀自動裝到大臼齒上。
+模型檢視的畫筆、裝置圖示在 `model_show_v3.js`（只畫在畫面上，不會存檔）。要加新的裝置圖示，在這個檔案的 `PARTS` 加一項，再把名稱的英文加進 `tools_i18n.js`。TPA、Nance、MSE、LHA 這類橫跨左右的裝置在 `SPANS`，會照模型的形狀自動裝到大臼齒上。
 
 VTO 的治療計畫存在 `vto.plans`：在這裡新增的計畫，關閉病例就會消失；先按 Pack 打包就會一起存進 `.nolic`。
 
