@@ -18,6 +18,8 @@ SHARED = os.path.join(ROOT, "shared")
 WANTED = [r"shared/draw_overlay\.js", r"face/face_tool_v\d+\.js", r"face/sim_tool_v\d+\.js", r"vendor/three\.min\.js",
           r"bolton/bolton_core_v\d+\.js", r"bolton/model_show_v\d+\.js", r"bolton/bolton_tool_v\d+\.js", r"vto/vto_tool_v\d+\.js"]
 OPTIONAL = {r"vto/vto_tool_v\d+\.js"}
+# 打包格式：兩個程式用同一份，放在最外層（index.html 直接載入）
+PACK = ("shared/pack.js", "pack.js")
 # X 光頁用的：牙位圖、Ceph 公式計算器（另外還有下面 xray_data() 產生的 xray_data.js）
 XRAY = [r"pano/pano_chart_v\d+\.js", r"ceph/formula_v\d+\.js"]
 # Diagnosis summary 裡手寫欄位的位置：（區塊標題, 欄位前面的字）→ 名稱
@@ -107,7 +109,7 @@ def manifest(tools, xray):
 
 
 def outdated(files):
-    return [n for n, b in files if not os.path.isfile(os.path.join(SHARED, n)) or read(os.path.join(SHARED, n)) != b]
+    return [n for n, b in files if not os.path.isfile(os.path.join(ROOT, n)) or read(os.path.join(ROOT, n)) != b]
 
 
 def main():
@@ -115,25 +117,38 @@ def main():
         print("這台電腦找不到 ortho_suite，略過模組檢查。", flush=True)
         return
     tools, xray = latest()
-    files = tools + xray + [("manifest.js", manifest(tools, xray))]
+    files = [(os.path.join("shared", n), b) for n, b in tools + xray + [("manifest.js", manifest(tools, xray))]]
+    files.append((PACK[1], read(os.path.join(SUITE_WEB, *PACK[0].split("/")))))
     old = outdated(files)
-    if not old:
-        print("✓ 分析模組和 ortho_suite 一樣，都是最新版。", flush=True)
-        return
     if "--check" in sys.argv:
-        print("● ortho_suite 有較新的模組：" + "、".join(n for n in old if n != "manifest.js")
-              + "。要帶過來請雙擊 update_modules.bat。", flush=True)
+        print("● ortho_suite 有較新的模組：" + names(old) + "。要帶過來請雙擊 update_modules.bat。" if old
+              else "✓ 分析模組和 ortho_suite 一樣，都是最新版。", flush=True)
         return
     os.makedirs(SHARED, exist_ok=True)
     for name, data in files:
-        with open(os.path.join(SHARED, name), "wb") as f:
-            f.write(data)
-    keep = {n for n, _ in files}
-    for name in os.listdir(SHARED):
-        if name.endswith(".js") and name not in keep:
+        if name in old:
+            with open(os.path.join(ROOT, name), "wb") as f:
+                f.write(data)
+    clean({os.path.basename(n) for n, _ in files})
+    if old:
+        print("✓ 已從 ortho_suite 帶入：" + names(old), flush=True)
+        print("  請先雙擊 start.bat 試用。start.bat 開著時會自動上傳。", flush=True)
+    else:
+        print("✓ 分析模組和 ortho_suite 一樣，都是最新版。", flush=True)
+
+
+def names(files):
+    return "、".join(os.path.basename(n) for n in files if not n.endswith("manifest.js"))
+
+
+def clean(keep):
+    """shared/ 裡已經沒在用的舊版本刪掉，才不會一起公開"""
+    old = [n for n in os.listdir(SHARED) if n.endswith(".js") and n not in keep]
+    for name in old:
+        try:
             os.remove(os.path.join(SHARED, name))
-    print("✓ 已從 ortho_suite 帶入：" + "、".join(n for n in old if n != "manifest.js"), flush=True)
-    print("  請先雙擊 start.bat 試用。start.bat 開著時會自動上傳。", flush=True)
+        except OSError:
+            print("● 舊版本刪不掉，可以自己刪：shared/" + name, flush=True)
 
 
 if __name__ == "__main__":

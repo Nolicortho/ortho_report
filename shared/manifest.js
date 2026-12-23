@@ -6,7 +6,7 @@ window.SHARED_MODULES = [
   },
   {
     "file": "face_tool_v7.js",
-    "v": "7b89d5d877"
+    "v": "171c320c8f"
   },
   {
     "file": "sim_tool_v9.js",

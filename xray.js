@@ -7,35 +7,7 @@
   const say = (tag, pair, cls) => I18N.set(el(tag, cls), pair);
 
   // ---------- 從病例讀出 Pano、Ceph 的診斷 ----------
-  // Diagnosis summary 的選項（病例裡存成「群組|文字」）
-  const PICK = {
-    cond: { Intact: ['Intact', '完整'], erosive: ['Erosive', '侵蝕'], discontinuation: ['Discontinuation', '不連續'] },
-    ramus: { Symmetric: ['Symmetric', '對稱'], asymmetric: ['Asymmetric', '不對稱'] },
-    third: { present: ['present', '存在'], missing: ['missing', '缺少'] },
-    skclass: { I: ['Skeletal Class I', '骨性一級'], II: ['Skeletal Class II', '骨性二級'], III: ['Skeletal Class III', '骨性三級'] },
-    mpa: { Low: ['Low MPA', '低下顎平面角'], Average: ['Average MPA', '正常下顎平面角'], High: ['High MPA', '高下顎平面角'] },
-    au: { pro: ['U1 protrusive', '上門牙前突'], retro: ['U1 retrusive', '上門牙後縮'] },
-    bl: { pro: ['L1 protrusive', '下門牙前突'], retro: ['L1 retrusive', '下門牙後縮'] },
-    // 下面四個給模型檢視的 Bolton 用（tools_space.js）：上下牙弓空間、Bolton 哪一顎偏大
-    usp: { deficient: ['Deficient', '不足'], excess: ['Excess', '多出'] }, lsp: { deficient: ['Deficient', '不足'], excess: ['Excess', '多出'] },
-    ab: { upper: ['Upper', '上顎'], lower: ['Lower', '下顎'] }, ob: { upper: ['Upper', '上顎'], lower: ['Lower', '下顎'] },
-  };
-  const plain = html => new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
-  function collect(data) {                           // 打包時只存這幾項，不會帶到費用、治療計畫
-    if (data.findings) return data.findings;
-    const out = { pick: {}, molars: [], text: {} }, form = window.XRAY_DATA && window.XRAY_DATA.edits, edits = data.edits || {};
-    (Array.isArray(data.optSel) ? data.optSel : []).forEach(s => {
-      const [group, value] = String(s).split('|');
-      if (PICK[group] && PICK[group][value]) out.pick[group] = value;
-      if (!group && /^#[1-4]8$/.test(value)) out.molars.push(value);
-    });
-    [['ant_pct', 'd_antb_pct'], ['ant_mm', 'd_antb_mm'], ['ov_pct', 'd_ovb_pct'], ['ov_mm', 'd_ovb_mm']].forEach(([name, id]) => { const v = plain(edits[id]); if (v) out.text[name] = v; });
-    // 手寫欄位是用「第幾格」記的：格數和現在的診斷頁不同（很舊的病例）就不讀，免得拿錯格
-    if (form && Object.keys(edits).length === form.count) {
-      Object.entries(form.keys).forEach(([name, key]) => { const v = plain(edits[key]); if (v) out.text[name] = v; });
-    }
-    return out;
-  }
+  const PICK = ReportPack.PICK, collect = ReportPack.findings;      // 選項和挑選的規則在 pack.js，打包和畫面用同一份
 
   let data = null, found = null;
   function use(d) { data = d; found = d && collect(d); }

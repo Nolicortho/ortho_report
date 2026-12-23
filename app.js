@@ -1,7 +1,7 @@
 /* 主程式：讀檔 → 分頁 → 打開各功能。病人資料只放在記憶體裡（變數 current），按「結束」或關掉網頁就清掉。 */
 // 版本號：只改這一行。格式 v年.月.日，同一天再更新就在後面加 .1、.2。
 // 更新時，index.html 和 tools.html 裡的 ?v= 也要一起改，瀏覽器才不會用舊檔。
-window.REPORT_VERSION = 'v2026.12.23';
+window.REPORT_VERSION = 'v2026.12.23.1';
 
 (function () {
   const $ = id => document.getElementById(id);
@@ -41,14 +41,35 @@ window.REPORT_VERSION = 'v2026.12.23';
     row.append(b); f.append(text('h2', title), p, row);
   });
 
+  // 打包檔的密碼：只暫存在這個分頁（sessionStorage），關掉分頁就消失；首頁的「忘記暫存密碼」可以馬上清掉
+  const PASS = 'reportPackPass';
+  const savedPass = {
+    get() { try { return sessionStorage.getItem(PASS) || ''; } catch (e) { return ''; } },
+    set(v) {
+      try {
+        if (v) sessionStorage.setItem(PASS, v);
+        else sessionStorage.removeItem(PASS);
+      } catch (e) { /* 瀏覽器不給存就每次輸入 */ }
+      $('btnForget').hidden = !savedPass.get();
+    },
+  };
   async function openPack(buf) {
     if (!ReportPack.inspect(buf).encrypted) return ReportPack.unpack(buf);
+    const saved = savedPass.get();
+    if (saved) {                                      // 先用剛才的密碼試一次，不對才問
+      try { return await ReportPack.unpack(buf, saved); } catch (e) { /* 這份的密碼不一樣 */ }
+    }
     return dialog((f, done) => {
       const i = passInput('pw', 'off'), err = text('p', '', 'err'), row = buttons(['Open', '打開'], done);
-      f.append(text('h2', ['Enter Password', '輸入密碼']), labelFor('pw', ['Password for this patient file', '這位病人檔案的密碼']), i, err, row);
+      f.append(text('h2', ['Enter Password', '輸入密碼']), labelFor('pw', ['Password for this patient file', '這位病人檔案的密碼']), i,
+        text('p', ['Kept in this tab until you close it.', '密碼會暫存在這個分頁，關掉分頁就消失。'], 'note'), err, row);
       f.onsubmit = async e => {
         e.preventDefault(); I18N.set(err, ['Opening…', '解開中…']); row.lastChild.disabled = true;
-        try { done(await ReportPack.unpack(buf, i.value)); } catch (x) { I18N.set(err, x.message); i.select(); }
+        try {
+          const pack = await ReportPack.unpack(buf, i.value);
+          savedPass.set(i.value);
+          done(pack);
+        } catch (x) { I18N.set(err, x.message); i.select(); }
         row.lastChild.disabled = false;
       };
     });
@@ -172,8 +193,9 @@ window.REPORT_VERSION = 'v2026.12.23';
     const who = age => [i.f_name, i.f_age && i.f_age + age].filter(Boolean).join('　');
     I18N.set($('who'), who('') ? [who(' y/o'), who(' 歲')] : '');
     document.body.classList.add('open');
-    ['btnAdd', 'btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = false; });
+    ['btnTx', 'btnAdd', 'btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = false; });
     PhotoViewer.mount($('photos'), current.data);
+    TxPlan.use(current.data);
     go(first);
   }
   function go(id) {
@@ -199,9 +221,10 @@ window.REPORT_VERSION = 'v2026.12.23';
   function dropFrame() { if (frame) frame.remove(); frame = null; }
   function end() {
     current = null; tab = '';
+    TxPlan.use(null);
     dropFrame(); PhotoViewer.unmount(); $('info').replaceChildren(); I18N.set($('who'), '');
     document.body.classList.remove('open');
-    ['btnAdd', 'btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = true; });
+    ['btnTx', 'btnAdd', 'btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = true; });
     $('file').value = ''; say(''); show('home');
   }
 
@@ -248,6 +271,11 @@ window.REPORT_VERSION = 'v2026.12.23';
   $('pick').onclick = () => $('file').click();
   $('file').onchange = () => { const fs = [...$('file').files]; $('file').value = ''; load(fs); };
   $('btnAdd').onclick = addFiles;
+  $('btnForget').onclick = () => {
+    savedPass.set('');
+    say(['Saved password cleared.', '暫存密碼已清除。']);
+  };
+  savedPass.set(savedPass.get());
   $('btnEnd').onclick = end;
   $('btnPack').onclick = makePack;
   $('btnFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));

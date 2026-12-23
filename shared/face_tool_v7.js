@@ -272,8 +272,9 @@ function drawGrid(){
   cx.save();
   cx.setTransform(1,0,0,1,0,0);
   cx.lineWidth=1;
-  rule(lines(x0,w),lines(y0,h),'rgba(217,189,124,.22)');
-  rule([x0],[y0],'rgba(217,189,124,.38)');
+  rule(lines(x0,w),lines(y0,h),'rgba(146,98,20,.82)');
+  cx.lineWidth=2;
+  rule([x0],[y0],'rgba(168,114,24,1)');
   cx.restore();
 }
 function overlay(c,sc,ox,oy){place(c,sc,ox,oy);const P=SP(),lw=2/sc,W=img&&img.naturalWidth?Math.max(img.naturalWidth,img.naturalHeight):3000;

@@ -16,3 +16,13 @@
 !/tools/*.py
 !/assets/
 !/assets/logo.webp
+
+# 下面這些本來就不會上傳（上面已經全部排除），再寫一次，避免以後改上面時不小心放行
+claude_*.md
+*.log
+*.nolic
+*.stl
+*.json
+.DS_Store
+Thumbs.db
+__pycache__/

@@ -11,6 +11,11 @@
 介面預設是英文，右上角「中文／EN」可以隨時切換，瀏覽器會記住。
 
 「打包檔案」會把照片、分析和口掃合成一個加密的 `.nolic` 檔，放 OneDrive 用。病人的 JSON 不要直接放 OneDrive。
+ortho_suite 的「⑥ 一鍵匯出」也可以直接匯出 `.nolic`，口掃會自動放進去。
+
+打開加密的 `.nolic` 要輸入密碼。密碼只暫存在這個分頁，同一個分頁再開別的檔案會自動解密；關掉分頁，或按首頁的「忘記暫存密碼」就會清掉。
+
+右上角「Tx Plan／治療計畫」或按 **P**：看這位病人的治療計畫小浮層，按 **Esc** 收起。
 
 ## 檔案
 | 檔案 | 用途 |
@@ -26,7 +31,8 @@
 | `tools_space.js` | 模型檢視 Bolton 最下面的「診斷：需要多少空間」 |
 | `shared/` | 從 ortho_suite 複製來的模組，**不要直接改** |
 | `modules_dev/` | 先在這裡開發、還沒放進 ortho_suite 的模組 |
-| `pack.js` | `.nolic` 打包、加密 |
+| `txplan.js` | 治療計畫的小浮層（P 鍵） |
+| `pack.js` | `.nolic` 打包、加密，也決定哪些內容可以放進去。從 ortho_suite 複製來的，**不要直接改** |
 | `tools/` | 本機試用、備份、帶入模組的 Python 程式 |
 
 ## Pano、Ceph 的資料從哪裡來
@@ -34,10 +40,16 @@
 - Ceph：先用醫師填在 Diagnosis summary 的數字；沒填才用 `ceph` 的定點算（和 ortho_suite 同一套公式、參考值）。綠＝正常、紅＝偏高 ↑ 或偏低 ↓。
 - 模型檢視 Bolton 最下面的空間：先用 Diagnosis summary 的 Space、Bolton 數字；沒填才用模型的牙齒寬度、牙弓線算（標「由模型計算」）。
 - 手寫欄位在 JSON 裡只記「第幾格」。位置表由 `update_modules.bat` 產生（`shared/xray_data.js`），所以改過 ortho_suite 的 Diagnosis summary 版面後要再執行一次。格數不同的舊病例，不會讀手寫欄位。
-- `.nolic` 只放需要的幾項（`findings`），不會放費用、治療計畫。
+- `.nolic` 只放需要的幾項（`findings`），不會放整份診斷。
+
+## 哪些內容不會放進 `.nolic` 和治療計畫浮層
+- `pack.js` 用白名單：費用、生日、簽名、同意書的欄位根本不讀。
+- 治療計畫（`txPlan`）只讀計畫書的方案文字、難度和方法的勾選、診斷頁的治療計畫文字、結束時的咬合關係。
+- 手寫文字會一行一行檢查，有金額、分期、生日、身分證字號、電話、同意書等字樣的那一行整行不放。規則在 `PRIVATE`。
+- X 光片**圖片上**印的姓名、生日，程式看不到也不會塗掉，匯出前請自己看一下。
 
 ## 和 ortho_suite 共用模組
-外觀分析、側貌模擬、VTO、口掃模型的正本在 ortho_suite。改好之後雙擊 `update_modules.bat` 就會帶過來。
+外觀分析、側貌模擬、VTO、口掃模型和 `pack.js` 的正本在 ortho_suite。改好之後雙擊 `update_modules.bat` 就會帶過來。
 
 新模組只要照下面的規則寫（以 VTO 為例），兩邊都能用，不用改：
 - 一個 `.js` 檔，用 `(function(){ … })()` 包起來，最後放 `window.VtoTool = { open, state }`。

@@ -86,6 +86,11 @@
     send(e.target, copy('mousedown', e, b));
   }, true);
   window.addEventListener('keydown', e => {
+    if (parent.TxPlan.key(e)) {                                                              // P、Esc：治療計畫的浮層
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     window.SimTool?.pen?.key(e);                                                             // 側貌模擬的畫筆：Esc、Ctrl+Z
     if (!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) e.stopImmediatePropagation();      // 放點、刪點、Esc 關閉工具等快捷鍵都不用
   }, true);

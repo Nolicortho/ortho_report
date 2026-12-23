@@ -33,6 +33,12 @@ def main():
         print("✕ 這是工作站的儲存庫，矯正報告要用另外一個。")
         return
     backup.ensure_repo()
+    files = backup.tracked()
+    print("\n會公開的檔案（%d 個，全部是程式檔）：" % len(files))
+    print("\n".join("  " + name for name in files))
+    if input("\n確認沒有病人資料，輸入 y 開始上傳，其他鍵取消：").strip().lower() != "y":
+        print("已取消，沒有上傳任何東西。")
+        return
     git("remote", "remove", "origin")
     git("remote", "add", "origin", f"https://github.com/{owner}/{repo}.git")
     print("\n上傳中…（可能會跳出瀏覽器請你登入 GitHub）")

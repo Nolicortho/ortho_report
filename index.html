@@ -7,7 +7,7 @@
 <!-- 只允許連回這個網站自己：瀏覽器會擋下把病人資料送到其他網站的連線 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title data-en="Orthodontic Report" data-zh="矯正報告">Orthodontic Report</title>
-<link rel="stylesheet" href="app.css?v=20261223">
+<link rel="stylesheet" href="app.css?v=20261223.1">
 </head>
 <body>
 <!-- 文字有兩份：data-en 是英文、data-zh 是中文，由 i18n.js 切換 -->
@@ -18,6 +18,7 @@
   <span id="who"></span>
   <nav id="tabs"></nav>
   <span class="sp"></span>
+  <button id="btnTx" class="quiet" aria-expanded="false" data-en="Tx Plan" data-zh="治療計畫" data-en-title="Peek at the treatment plan (P)" data-zh-title="偷看治療計畫（P）">Tx Plan</button>
   <button id="btnAdd" class="quiet" data-en="+ Add Files" data-zh="+ 補檔" data-en-title="Add files you forgot, such as STL scans, to this patient" data-zh-title="把忘記放的檔案（例如口掃 STL）加到這位病人">+ Add Files</button>
   <button id="btnPack" class="quiet" data-en="Pack" data-zh="打包檔案" data-en-title="Save this patient’s photos, analysis and models as one encrypted file for OneDrive" data-zh-title="把這位病人的 JSON 和口掃模型合併成一個檔案，放 OneDrive 用">Pack</button>
   <button id="btnFull" class="quiet" data-en="Fullscreen" data-zh="全螢幕">Fullscreen</button>
@@ -42,20 +43,24 @@
       <p id="msg" role="status"></p>
     </div>
     <p class="note"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg><span data-en="Files stay locally in this browser — never uploaded." data-zh="檔案只在這台電腦的瀏覽器裡打開，不會上傳。">Files stay locally in this browser — never uploaded.</span><span class="ver"></span></p>
+    <button id="btnForget" class="quiet" hidden data-en="Forget Saved Password" data-zh="忘記暫存密碼" data-en-title="The pack password is kept in this tab only, until the tab is closed" data-zh-title="打包檔的密碼只暫存在這個分頁，關掉分頁就會消失">Forget Saved Password</button>
   </section>
   <section id="photos" hidden></section>
   <section id="tool" hidden></section>
   <section id="info" hidden></section>
 </main>
 
+<aside id="txPlan" hidden data-en-aria-label="Treatment plan" data-zh-aria-label="治療計畫"></aside>
+
 <dialog id="dlg"></dialog>
-<script src="i18n.js?v=20261223"></script>
-<script src="intro.js?v=20261223"></script>
-<script src="modules.js?v=20261223"></script>
+<script src="i18n.js?v=20261223.1"></script>
+<script src="intro.js?v=20261223.1"></script>
+<script src="modules.js?v=20261223.1"></script>
 <script src="shared/manifest.js"></script>
-<script src="xray.js?v=20261223"></script>
-<script src="pack.js?v=20261223"></script>
-<script src="photos.js?v=20261223"></script>
-<script src="app.js?v=20261223"></script>
+<script src="pack.js?v=20261223.1"></script>
+<script src="xray.js?v=20261223.1"></script>
+<script src="photos.js?v=20261223.1"></script>
+<script src="txplan.js?v=20261223.1"></script>
+<script src="app.js?v=20261223.1"></script>
 </body>
 </html>
