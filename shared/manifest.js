@@ -5,8 +5,8 @@ window.SHARED_MODULES = [
     "v": "95f4afd8a1"
   },
   {
-    "file": "sim_tool_v8.js",
-    "v": "f62d852f7a"
+    "file": "sim_tool_v9.js",
+    "v": "cb6e1dfd0b"
   },
   {
     "file": "three.min.js",

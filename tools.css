@@ -30,6 +30,7 @@ body #btTool tr.on td{background:none}
 #vtoTool [data-step="1"]{display:none!important}
 #vtoTool td input{background:#24201a;color:#f0ebe1;border:1px solid #2e2920;border-radius:4px;padding:3px}
 /* 側貌模擬 */
+#simTool td input,#simTool select{background:#24201a;color:#f0ebe1;border:1px solid #2e2920;border-radius:4px;padding:3px}
 #smRe,#smSave,#simTool details{display:none!important}
 /* 模型：右側面板先全部藏起來，再放回結果 */
 #btGrid,#btIns,#btFlip,#btTool .cv>div:last-child{display:none!important}

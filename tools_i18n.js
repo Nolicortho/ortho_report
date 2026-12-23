@@ -26,6 +26,8 @@
     '橘線＝治療前輪廓　藍線＝模擬後輪廓　黃點＝可拖曳的硬組織把手（空心圈＝原位置）': 'Orange: before   Blue: simulated   Yellow dots: drag to move (open circle: original position)',
     '拖曳圖上的黃點，或在下面輸入 mm（前後：＋往前／－往後；上下：＋往上／－往下）。': 'Drag the yellow dots, or enter mm below (A-P: + forward / − back; vertical: + up / − down).',
     'Mx 會帶著 U1 一起動；Mn 會帶著 L1 和 Chin 一起動。U1、L1、Chin 輸入的是「額外」的移動量。': 'Mx carries U1; Mn carries L1 and Chin. Values for U1, L1 and Chin are extra movement.',
+    '角度：U1、L1 ＋唇傾／－舌傾；Mn 繞著髁頭轉，＋張開（下巴往後下）／－閉合（下巴往前上）。': 'Angle: U1, L1 + labial / − lingual tipping; Mn turns about the condyle, + opening (chin down and back) / − closing (chin up and forward).',
+    '＋唇傾／－舌傾': '+ labial / − lingual', '＋張開（下巴往後下）／－閉合（下巴往前上）': '+ opening (chin down and back) / − closing (chin up and forward)',
     '只是依文獻平均比例的模擬，個體差異很大。': 'Simulated from average published ratios. Individual results vary.', '前後 mm': 'A-P mm', '上下 mm': 'Vert. mm', '前後': 'A-P', '上下': 'Vertical',
     '上顎（Le Fort I）': 'Maxilla (Le Fort I)', '下顎（BSSO／IVRO）': 'Mandible (BSSO/IVRO)', '上門牙（矯正）': 'Upper incisor (ortho)', '下門牙（矯正）': 'Lower incisor (ortho)', '頦部（頦成形）': 'Chin (genioplasty)',
     '上唇厚度': 'Upper lip thickness', '薄': 'Thin', '一般': 'Average', '厚': 'Thick', '全部歸零': 'Reset all', '軟組織移動（模擬）': 'Soft tissue movement (simulated)', '鼻尖': 'Nose tip', '鼻下點 Sn': 'Subnasale Sn', '口裂': 'Stomion',
