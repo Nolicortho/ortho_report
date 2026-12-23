@@ -16,7 +16,7 @@ else:
 SHARED = os.path.join(ROOT, "shared")
 # 載入順序：face 要在 sim 前面，three、core 要在 bolton_tool 前面
 WANTED = [r"face/face_tool_v\d+\.js", r"face/sim_tool_v\d+\.js", r"vendor/three\.min\.js",
-          r"bolton/bolton_core_v\d+\.js", r"bolton/bolton_tool_v\d+\.js", r"vto/vto_tool_v\d+\.js"]
+          r"bolton/bolton_core_v\d+\.js", r"bolton/model_show_v\d+\.js", r"bolton/bolton_tool_v\d+\.js", r"vto/vto_tool_v\d+\.js"]
 OPTIONAL = {r"vto/vto_tool_v\d+\.js"}
 # X 光頁用的：牙位圖、Ceph 公式計算器（另外還有下面 xray_data() 產生的 xray_data.js）
 XRAY = [r"pano/pano_chart_v\d+\.js", r"ceph/formula_v\d+\.js"]

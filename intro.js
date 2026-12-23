@@ -1,4 +1,5 @@
-/* 開場動畫：黑底，金線把 LOGO 一筆一筆畫出來，光掃過之後淡出。約 4 秒，點一下或按任意鍵可以跳過。
+/* 載入動畫：放進病人檔案、讀好之後播放。黑底，金線把 LOGO 一筆一筆畫出來，光掃過之後淡出，露出病人的畫面。
+   約 4 秒，點一下或按任意鍵可以跳過。由 app.js 呼叫 ReportIntro.play()。
    做法：LOGO 圖片上蓋一張遮罩，遮罩的粗線沿著 LOGO 的線條長出來，圖片就跟著露出來。 */
 (function () {
   // LOGO 線條的中心線（座標＝圖片的像素 904×755）、開始時間、長度（秒）
@@ -36,23 +37,22 @@
     node('image', Object.assign({ class: 'whole' }, size)),
     node('g', { mask: 'url(#shape)' }, node('rect', { class: 'shine', x: -320, y: -100, width: 260, height: 960, fill: 'url(#shine)' }))));
 
-  let gone = false;
+  const SKIP = ['pointerdown', 'keydown'];
+  let timer = 0;
+  function skip(e) { e.preventDefault(); e.stopPropagation(); leave(); }          // 只跳過動畫，不要點到後面的按鈕
   function leave() {
-    if (gone) return;
-    gone = true;
+    clearTimeout(timer);
+    SKIP.forEach(t => window.removeEventListener(t, skip, true));
     box.classList.add('out');
-    setTimeout(() => box.remove(), 700);
-    ['pointerdown', 'keydown', 'dragenter'].forEach(t => window.removeEventListener(t, leave, true));
+    timer = setTimeout(() => { box.hidden = true; box.classList.remove('play', 'out'); }, 700);
   }
-  ['pointerdown', 'keydown', 'dragenter'].forEach(t => window.addEventListener(t, leave, true));
-  // 等 LOGO 圖片載入好才開始畫（最多等 0.6 秒），第一次開網頁時線條和圖片才會同步
-  let playing = false;
   function play() {
-    if (playing) return;
-    playing = true; box.classList.add('play');
-    setTimeout(leave, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 4100);
+    clearTimeout(timer);
+    box.classList.remove('play', 'out'); box.hidden = false;
+    void box.offsetWidth;                             // 讓瀏覽器先把動畫歸零，換病人時才會從頭播
+    box.classList.add('play');
+    SKIP.forEach(t => window.addEventListener(t, skip, true));
+    timer = setTimeout(leave, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1200 : 4100);
   }
-  const logo = new Image();
-  logo.onload = play; logo.src = 'assets/logo.webp';
-  setTimeout(play, 600);
+  window.ReportIntro = { play };
 })();

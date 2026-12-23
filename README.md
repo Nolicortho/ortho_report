@@ -20,7 +20,7 @@
 | `xray.js` | X 光右側的資料：Pano 牙位圖和診斷、Ceph 數據表 |
 | `i18n.js` | 中英文切換。每段文字寫成一對：`['English', '中文']` |
 | `tools_i18n.js` | 分析工具（`shared/`）的英文對照表，有沒翻到的字就在這裡加 |
-| `intro.js`、`assets/logo.webp` | 開場動畫、LOGO |
+| `intro.js`、`assets/logo.webp` | 開場動畫（拖入新病人的檔案後才播放，點一下或按鍵可跳過）、LOGO |
 | `modules.js` | 功能清單（分頁照這個產生） |
 | `tools.html`、`tools_host.js`、`tools.css` | 讓 ortho_suite 的模組在這裡執行，只留線條和數據，修改用的按鈕藏起來 |
 | `tools_space.js` | 模型檢視 Bolton 最下面的「診斷：需要多少空間」 |
@@ -46,10 +46,14 @@
 - 暫存用 `localStorage`，名稱是 `LS_KEY + '::vto'`。
 - 要跟病例一起存，就像 `sim_tool` 一樣包住 `collectState`、`loadCase`，資料放在 `vto`。
 
-VTO 的 `open(3)` 會直接打開第 3 步；這裡只開放疊合微調和治療模擬，輪廓要在 ortho_suite 修。
+模型檢視的畫筆、裝置圖示在 `model_show_v1.js`（只畫在畫面上，不會存檔）。要加新的裝置圖示，在這個檔案的 `PARTS` 加一項，再把名稱的英文加進 `tools_i18n.js`。
+
+VTO 的治療計畫存在 `vto.plans`：在這裡新增的計畫，關閉病例就會消失；先按 Pack 打包就會一起存進 `.nolic`。
+
+VTO 的 `open(3)` 會直接打開第 3 步；這裡只開放疊合微調（含側貌線的節點）和治療模擬，輪廓要在 ortho_suite 修。
 
 新模組先在這裡開發：檔案放 `modules_dev/`，在 `modules.js` 的那一項填 `file`、把 `need` 改成檢查需要的資料（回傳 `['English', '中文']`，沒問題就回傳空字串）。
-移到 ortho_suite：檔案放 `suite/web/` 的子資料夾，在 `diagnosis.html` 加一行 `<script src="/web/vto/vto_tool_v3.js">`，把路徑加進 `tools/sync_modules.py` 的 `WANTED`，再執行 `update_modules.bat`，並清掉 `modules.js` 裡的 `file`。
+移到 ortho_suite：檔案放 `suite/web/` 的子資料夾，在 `diagnosis.html` 加一行 `<script src="/web/vto/vto_tool_v4.js">`，把路徑加進 `tools/sync_modules.py` 的 `WANTED`，再執行 `update_modules.bat`，並清掉 `modules.js` 裡的 `file`。
 
 ## 備份
 - `start.bat` 開啟時備份一次；視窗開著時，檔案改完停 60 秒也會自動備份。

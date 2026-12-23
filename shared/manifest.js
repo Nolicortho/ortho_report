@@ -17,12 +17,16 @@ window.SHARED_MODULES = [
     "v": "cde269b4e6"
   },
   {
-    "file": "bolton_tool_v14.js",
-    "v": "883f9466c3"
+    "file": "model_show_v1.js",
+    "v": "56e3539e06"
   },
   {
-    "file": "vto_tool_v3.js",
-    "v": "f9a14a0a6c"
+    "file": "bolton_tool_v15.js",
+    "v": "9c958e245e"
+  },
+  {
+    "file": "vto_tool_v4.js",
+    "v": "28728b5b13"
   }
 ];
 window.SHARED_XRAY = [

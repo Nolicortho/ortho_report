@@ -152,11 +152,13 @@
       if (data) {                                    // 換病人：先把上一位完全清掉，照片和模型才不會混在一起
         // 同一位病人（或剛才只放了口掃）：口掃留著，只換照片和分析
         const keep = current && (samePatient(current.data, data) || !Object.keys(current.data.images).length) ? current.stl : {};
+        const newcomer = !(current && samePatient(current.data, data));
         end(); current = { data, stl: Object.assign({}, keep, stl) };
+        if (newcomer) ReportIntro.play();             // 動畫蓋在上面播，病人的畫面在後面準備好
         start('photos');
       } else if (current) {                          // 只拖 STL：加到目前這位病人
         Object.assign(current.stl, stl); dropFrame(); go('model');
-      } else { current = { data: { images: {}, inputs: {} }, stl }; start('model'); }
+      } else { current = { data: { images: {}, inputs: {} }, stl }; ReportIntro.play(); start('model'); }
     } catch (e) { console.error(e); fail(['Could not open this file: ' + e.message, '打不開這個檔案：' + e.message]); }
   }
 

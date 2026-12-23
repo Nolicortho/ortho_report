@@ -29,7 +29,11 @@
   Object.defineProperty(window, 'localStorage', {
     value: {
       getItem: k => (KEEP.includes(k) ? disk && disk.getItem(k) : mem.has(k) ? mem.get(k) : null),
-      setItem: (k, v) => { if (!KEEP.includes(k)) mem.set(k, String(v)); else if (disk) disk.setItem(k, v); },
+      setItem: (k, v) => {
+        if (KEEP.includes(k)) { if (disk) disk.setItem(k, v); return; }
+        mem.set(k, String(v));
+        if (k === 'report::vto') D.vto = JSON.parse(v);          // VTO 的治療計畫：補檔後還在，打包時也會一起放進去
+      },
       removeItem: k => { mem.delete(k); },
     },
   });

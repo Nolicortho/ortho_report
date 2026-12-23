@@ -31,6 +31,22 @@
     '上唇厚度': 'Upper lip thickness', '薄': 'Thin', '一般': 'Average', '厚': 'Thick', '全部歸零': 'Reset all', '軟組織移動（模擬）': 'Soft tissue movement (simulated)', '鼻尖': 'Nose tip', '鼻下點 Sn': 'Subnasale Sn', '口裂': 'Stomion',
     '治療前 → 模擬': 'Before → Simulated', '上唇 對 E-line': 'Upper lip to E-line', '下唇 對 E-line': 'Lower lip to E-line', '下顎、頦部依移動方向自動用「前移」或「後退」的比例。': 'Mandible and chin use advancement or setback ratios by direction.', '沒有移動': 'No movement',
     '照片的側面輪廓只抓到下巴前面，下巴底下的線是估計的。': 'The photo outline stops at the front of the chin. The line under the chin is an estimate.',
+    // VTO：調整側貌線、治療計畫
+    '移動照片': 'Move photo', '調整側貌線': 'Edit soft tissue line',
+    '只調整橘色的側貌線，照片不會動：': 'Only the orange line changes. The photo stays in place:',
+    '・拖曳橘點＝調整': '・Drag an orange dot to adjust', '・在線上點左鍵＝新增節點，按著可以直接拖': '・Left-click on the line to add a dot; hold to drag it',
+    '・在節點上點右鍵＝刪除節點': '・Right-click a dot to delete it', '・拖曳空白處＝移動畫面': '・Drag empty space to move the view',
+    '還原成自動畫的側貌線': 'Reset soft tissue line', '這條線的節點太少，不能再刪。': 'Too few dots left on this line.',
+    '治療計畫': 'Treatment plans', '＋ 暫存目前的計畫': '+ Save current plan', '計畫名稱': 'Plan name', '有修改，還沒更新': 'Changed, not updated yet',
+    '更新': 'Update',
+    // 模型：畫筆、裝置圖示
+    '上顎的 STL 檔案不完整，讀不到模型': 'The upper STL file is incomplete and cannot be read', '下顎的 STL 檔案不完整，讀不到模型': 'The lower STL file is incomplete and cannot be read',
+    '只看上顎': 'Upper only', '只看下顎': 'Lower only', '上下顎都看': 'Both arches', '畫筆': 'Draw', '裝置圖示': 'Appliances', '全部清除': 'Clear all',
+    '在模型上拖曳＝畫線，在空白處拖曳＝轉動模型': 'Drag on the model to draw, on empty space to rotate', '把圖示拖到模型上': 'Drag an icon onto the model', '要放在模型上面': 'Drop it on the model',
+    '骨釘露在外面的頭部': 'The visible head of the miniscrew', '骨釘': 'Miniscrew', '貼在牙面上的矯正器': 'Bracket bonded on the tooth', '隱形牙套的附件（attachment）': 'Clear aligner attachment', '附件': 'Attachment',
+    '勾橡皮筋用的小扣子（button）': 'Small button for elastics', '舌側扣': 'Button', '墊高咬合的樹脂（bite turbo）': 'Resin that raises the bite (bite turbo)', '咬合墊': 'Bite turbo',
+    '牙齒移動的方向，可以旋轉': 'Direction of tooth movement. Can be rotated', '箭頭': 'Arrow', '兩端都可以拖；靠近骨釘、矯正器、扣子時會自動勾上': 'Drag either end; it hooks onto a nearby miniscrew, bracket or button', '橡皮筋': 'Elastic', '矯正器': 'Bracket',
+    '逆時針轉': 'Turn left', '順時針轉': 'Turn right', '黃色': 'Yellow', '紅色': 'Red', '藍色': 'Blue', '綠色': 'Green', '白色': 'White', '橘色': 'Orange', '細筆': 'Fine', '中筆': 'Medium', '粗筆': 'Thick', '特粗筆': 'Extra thick', '刪除': 'Delete',
     // VTO
     'X 光片': 'X-ray',
     '照片': 'Photo',
