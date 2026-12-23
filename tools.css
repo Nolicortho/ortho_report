@@ -24,12 +24,13 @@ body :is(#faceTool,#simTool,#btTool,#vtoTool) .tip{background:none;padding:0;col
 body #btTool tr.on td{background:none}
 /* 外觀分析 */
 #faceTool .cv,#faceTool .cv canvas{cursor:grab!important}
-#ftMag,#ftTip,#ftList,#ftIpd,#ftGrid,#ftGridOpt,#faceTool div:has(>#ftAI),#faceTool div:has(>#ftPrev),#faceTool div:has(>#ftB){display:none!important}
+#ftMag,#ftTip,#ftList,#ftIpd,#ftGridOpt,#faceTool div:has(>#ftAI),#faceTool div:has(>#ftPrev),#faceTool div:has(>#ftB){display:none!important}
 .no-front #faceTool [data-v=front],.no-smile #faceTool [data-v=smile],.no-side #faceTool [data-v=side]{display:none}
 /* VTO：輪廓在 ortho_suite 修，這裡只微調疊合和模擬 */
 #vtoTool [data-step="1"]{display:none!important}
 #vtoTool td input{background:#24201a;color:#f0ebe1;border:1px solid #2e2920;border-radius:4px;padding:3px}
 /* 側貌模擬 */
+body #simTool.drawing .cv,body #simTool.drawing .cv canvas{cursor:crosshair!important}
 #simTool td input,#simTool select{background:#24201a;color:#f0ebe1;border:1px solid #2e2920;border-radius:4px;padding:3px}
 #smRe,#smSave,#simTool details{display:none!important}
 /* 模型：右側面板先全部藏起來，再放回結果 */

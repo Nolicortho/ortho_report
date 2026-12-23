@@ -26,12 +26,17 @@
   if (bolton) Object.assign(bolton, { caliper: false, inset: false, mode: 'view' });   // 卡尺、輔助視角是調整點位用的
   if (bolton && bolton.ojob) bolton.ojob.step = 'cut';                                  // OJ／OB 直接看切面結果
   Object.entries({ face: D.face, sim: D.sim, bolton, vto: D.vto }).forEach(([k, v]) => { if (v) mem.set('report::' + k, JSON.stringify(v)); });
+  // 外觀分析的旋轉角度：補檔後還在，打包時也會一起放進去；點位不會改
+  const keepRot = face => ['front', 'smile', 'side'].forEach(v => {
+    if (D.face && D.face[v] && face[v]) D.face[v].rot = face[v].rot || 0;
+  });
   Object.defineProperty(window, 'localStorage', {
     value: {
       getItem: k => (KEEP.includes(k) ? disk && disk.getItem(k) : mem.has(k) ? mem.get(k) : null),
       setItem: (k, v) => {
         if (KEEP.includes(k)) { if (disk) disk.setItem(k, v); return; }
         mem.set(k, String(v));
+        if (k === 'report::face') keepRot(JSON.parse(v));
         if (k === 'report::vto') D.vto = JSON.parse(v);          // VTO 的治療計畫：補檔後還在，打包時也會一起放進去
       },
       removeItem: k => { mem.delete(k); },
@@ -81,6 +86,7 @@
     send(e.target, copy('mousedown', e, b));
   }, true);
   window.addEventListener('keydown', e => {
+    window.SimTool?.pen?.key(e);                                                             // 側貌模擬的畫筆：Esc、Ctrl+Z
     if (!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) e.stopImmediatePropagation();      // 放點、刪點、Esc 關閉工具等快捷鍵都不用
   }, true);
 
@@ -95,6 +101,7 @@
     if (fingers.size === 1) e.target.dispatchEvent(copy('mousedown', e, 0));
     else if (fingers.size === 2) {
       const [a] = fingers.values();
+      window.SimTool?.pen?.abort();                                                         // 要縮放，不是畫線
       e.target.dispatchEvent(copy('mousemove', { clientX: a.x + 5, clientY: a.y }, 0));     // 先算成拖曳再放開，才不會多放一個點
       window.dispatchEvent(copy('mouseup', { clientX: a.x + 5, clientY: a.y }, 0));
       pinch = Math.hypot(a.x - e.clientX, a.y - e.clientY);

@@ -8,9 +8,7 @@
     [['Radiographs', 'X 光'], 'xray', [['xray_pano', ['Panoramic', '環口 X 光']], ['xray_ceph', ['Lateral Ceph', '側顱 X 光']], ['xray_hand', ['Hand-Wrist', '手腕 X 光']]]],
   ];
   const LABEL = Object.fromEntries(GROUPS.flatMap(g => g[2]));
-  const COLORS = [['#ffd400', ['Yellow', '黃']], ['#ff5252', ['Red', '紅']], ['#38bdf8', ['Blue', '藍']], ['#4ade80', ['Green', '綠']], ['#ffffff', ['White', '白']], ['#fb923c', ['Orange', '橘']]];
-  const WIDTHS = [[2, ['Fine', '細']], [4, ['Medium', '中']], [8, ['Thick', '粗']], [14, ['Extra thick', '特粗']]];
-  const pen = { color: COLORS[0][0], width: 4 };     // 目前的筆；並排時兩張共用
+  let pen = null;                                    // 目前的筆 { mode, color, width }；並排時兩張共用。畫筆本身在 shared/draw_overlay.js
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids); return e; };
   // 有中英文的元素：name＝顯示的字，tip＝滑鼠停留的說明
   const two = (tag, props, name, tip) => { const e = el(tag, props); if (name) I18N.set(e, name); if (tip) { I18N.set(e, tip, 'title'); if (!name) I18N.set(e, tip, 'aria-label'); } return e; };
@@ -22,7 +20,12 @@
       this.box = el('div', { className: 'pane' }, this.cv, this.cap);
       this.img = null; this.key = ''; this.v = { s: 1, x: 0, y: 0 }; this.fitScale = 1;
       this.bri = 100; this.con = 100; this.strokes = {}; this.touch = new Map(); this.pen = false;
-      this.penColor = pen.color; this.penWidth = pen.width;
+      this.ink = DrawOverlay.create({
+        style: pen,
+        toImage: (x, y) => [(x - this.v.x) / this.v.s, (y - this.v.y) / this.v.s],
+        scale: () => this.v.s,
+        redraw: () => this.draw(),
+      });
       this.box.addEventListener('pointerdown', () => onActive(this), true);
       this.cv.addEventListener('pointerdown', e => this.down(e));
       this.cv.addEventListener('pointermove', e => this.move(e));
@@ -32,12 +35,15 @@
         const d = Math.max(-60, Math.min(60, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY));
         this.zoom(e.offsetX, e.offsetY, Math.exp(-d * 0.0025));
       }, { passive: false });
+      this.cv.addEventListener('contextmenu', e => { if (this.pen) e.preventDefault(); });
       this.cv.addEventListener('dblclick', () => { if (!this.pen) this.fit(); });
       this.ro = new ResizeObserver(() => this.resize());
       this.ro.observe(this.box);
     }
     show(key, src) {
       this.key = key; I18N.set(this.cap, LABEL[key]);
+      this.strokes[key] = this.strokes[key] || [];
+      this.ink.strokes = this.strokes[key];            // 每張照片有自己的筆畫
       this.cv.setAttribute('role', 'img'); I18N.set(this.cv, LABEL[key], 'aria-label');
       const im = new Image();
       im.onload = () => { if (this.key === key) { this.img = im; this.fit(); } };
@@ -65,22 +71,26 @@
       this.v = { s, x: px - (px - this.v.x) * k, y: py - (py - this.v.y) * k };
       this.draw();
     }
-    at(e) { return [(e.offsetX - this.v.x) / this.v.s, (e.offsetY - this.v.y) / this.v.s]; }
     down(e) {
       if (!this.img) return;
       this.cv.setPointerCapture(e.pointerId);
       this.touch.set(e.pointerId, [e.offsetX, e.offsetY]);
-      if (this.pen && this.touch.size === 1) {
-        this.line = { w: this.penWidth / this.v.s, c: this.penColor, p: [this.at(e)] };
-        (this.strokes[this.key] = this.strokes[this.key] || []).push(this.line);
-      } else if (this.line) { this.strokes[this.key].pop(); this.line = null; this.draw(); }   // 第二根手指＝要縮放，不是畫線
+      if (this.pen && this.touch.size === 1) this.ink.down(e.offsetX, e.offsetY, e.button);
+      else if (this.pen) {                             // 第二根手指＝要縮放，不是畫線
+        this.ink.abort();
+        this.pinched = true;
+      }
     }
     move(e) {
-      const old = this.touch.get(e.pointerId);
+      const old = this.touch.get(e.pointerId), now = [e.offsetX, e.offsetY];
+      if (this.pen && this.touch.size < 2 && !this.pinched) {
+        if (old) this.touch.set(e.pointerId, now);
+        this.ink.move(...now);                         // 沒按著也要送：角度會跟著滑鼠預覽
+        return;
+      }
       if (!old) return;
-      const now = [e.offsetX, e.offsetY];
-      if (this.line) { this.line.p.push(this.at(e)); this.touch.set(e.pointerId, now); this.draw(); return; }
       if (this.touch.size === 2) {
+        this.pinched = true;
         const other = [...this.touch].find(([id]) => id !== e.pointerId)[1];
         const d0 = Math.hypot(old[0] - other[0], old[1] - other[1]), d1 = Math.hypot(now[0] - other[0], now[1] - other[1]);
         this.touch.set(e.pointerId, now);
@@ -91,21 +101,24 @@
       this.v.x += now[0] - old[0]; this.v.y += now[1] - old[1];
       this.touch.set(e.pointerId, now); this.draw();
     }
-    up(e) { this.touch.delete(e.pointerId); this.line = null; }
+    up(e) {
+      if (!this.touch.delete(e.pointerId)) return;
+      if (this.pen && !this.pinched) {
+        if (e.type === 'pointercancel') this.ink.abort();
+        else this.ink.up(e.offsetX, e.offsetY);
+      }
+      if (!this.touch.size) this.pinched = false;
+    }
     draw() {
       const c = this.cv.getContext('2d'), k = window.devicePixelRatio || 1;
       c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, this.cv.width, this.cv.height);
       if (!this.img) return;
       c.setTransform(this.v.s * k, 0, 0, this.v.s * k, this.v.x * k, this.v.y * k);
       c.filter = `brightness(${this.bri}%) contrast(${this.con}%)`; c.drawImage(this.img, 0, 0); c.filter = 'none';
-      c.lineCap = c.lineJoin = 'round';
-      (this.strokes[this.key] || []).forEach(l => {
-        c.strokeStyle = l.c; c.lineWidth = l.w; c.beginPath(); c.moveTo(...l.p[0]);
-        l.p.forEach(p => c.lineTo(...p)); c.stroke();
-      });
+      this.ink.draw(c);
     }
-    undo() { const a = this.strokes[this.key]; if (a && a.length && !this.line) { a.pop(); this.draw(); } }
-    wipe() { delete this.strokes[this.key]; this.line = null; this.draw(); }
+    undo() { this.ink.undo(); }
+    wipe() { this.ink.clear(); }
     destroy() { this.ro.disconnect(); this.img = null; }
   }
 
@@ -142,6 +155,7 @@
   }
 
   function open(key) {
+    pen = pen || DrawOverlay.defaults();
     const light = el('div', { className: 'light', hidden: true }), button = (name, onclick, tip) => two('button', { onclick }, name, tip);
     const range = (max, prop) => el('input', { type: 'range', min: 40, max, value: 100, oninput: e => { act[prop] = +e.target.value; act.draw(); } });
     ui = {
@@ -161,21 +175,21 @@
     view.replaceChildren(stage);
     addPane(); strip(); show(key);
   }
-  function penBar() {                                // 顏色｜粗細｜復原、擦掉
-    const group = (items, prop, make) => items.map(([v, name]) => {
-      const b = two('button', { className: 'dot', onclick: () => { pen[prop] = v; usePen(); } }, null, name);
-      b.dataset[prop] = v; b.append(make(v)); return b;
+  function penBar() {                                // 模式｜顏色｜粗細｜復原、清除（共用工具列）
+    const bar = DrawOverlay.toolbar({
+      style: pen,
+      change: prop => {
+        if (prop === 'mode') panes.forEach(p => p.ink.cancel());
+      },
+      undo: () => act.undo(),
+      clear: () => act.wipe(),
+      label: (b, name) => {
+        I18N.set(b, name, 'title');
+        I18N.set(b, name, 'aria-label');
+      },
     });
-    const line = () => el('i', { className: 'sep' });
-    return el('div', { className: 'penbar', hidden: true },
-      ...group(COLORS, 'color', v => el('span', { style: `width:20px;height:20px;background:${v}` })), line(),
-      ...group(WIDTHS, 'width', v => el('span', { style: `width:${v + 3}px;height:${v + 3}px;background:var(--text)` })), line(),
-      two('button', { onclick: () => act.undo() }, ['Undo', '復原'], ['Remove the last line (Ctrl+Z)', '拿掉最後一筆（Ctrl+Z）']),
-      two('button', { onclick: () => act.wipe() }, ['Clear', '擦掉'], ['Clear all lines on this photo', '擦掉這張照片上畫的線']));
-  }
-  function usePen() {
-    panes.forEach(p => { p.penColor = pen.color; p.penWidth = pen.width; });
-    ui.penbar.querySelectorAll('.dot').forEach(b => { const on = b.dataset.color === pen.color || +b.dataset.width === pen.width; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    bar.hidden = true;
+    return bar;
   }
   function strip() {
     ui.strip.replaceChildren(...inCat(cat).map(([k, name]) => {
@@ -206,7 +220,14 @@
   }
   function show(k) { act.show(k, images[k]); sync(); }
   function step(d) { const a = inCat(cat).map(x => x[0]); if (!a.length) return; show(a[(a.indexOf(act.key) + d + a.length) % a.length]); }
-  function setPen(on) { panes.forEach(p => { p.pen = on; p.box.classList.toggle('pen', on); }); usePen(); sync(); }
+  function setPen(on) {
+    panes.forEach(p => {
+      p.pen = on;
+      p.ink.cancel();
+      p.box.classList.toggle('pen', on);
+    });
+    sync();
+  }
   function toggleTwo() {
     if (panes.length > 1) { const p = panes.find(x => x !== act); p.destroy(); p.box.remove(); panes = [act]; sync(); return; }
     const a = inCat(cat).map(x => x[0]), on = act.pen;
@@ -219,6 +240,7 @@
   window.addEventListener('keydown', e => {
     if (!stage || host.hidden || /INPUT|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { if (act.pen) { e.preventDefault(); act.undo(); } return; }
+    if (e.key === 'Escape' && panes.filter(p => p.ink.cancel()).length) return;      // 角度點到一半：先放棄這個角度
     if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); else if (e.key === 'Escape') { closeStage(); sheet(); }
   });
   window.PhotoViewer = { mount, unmount, open };

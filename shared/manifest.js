@@ -1,12 +1,16 @@
 /* 由 tools/sync_modules.py 產生，請不要手動修改 */
 window.SHARED_MODULES = [
   {
+    "file": "draw_overlay.js",
+    "v": "5923e80528"
+  },
+  {
     "file": "face_tool_v7.js",
-    "v": "95f4afd8a1"
+    "v": "7b89d5d877"
   },
   {
     "file": "sim_tool_v9.js",
-    "v": "cb6e1dfd0b"
+    "v": "c5d9240b91"
   },
   {
     "file": "three.min.js",

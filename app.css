@@ -18,7 +18,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 button.primary,button.on{background:linear-gradient(135deg,#e7cfa0 0%,#d4b572 55%,#bfa05b 100%);border-color:var(--on);color:#15110a;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.32)}
 button.primary:hover,button.on:hover{filter:brightness(1.06)}
 /* 這幾種「選中」只換文字或外框，不用燙金底 */
-button.quiet.on,#cats button.on,#stage .strip button.on,.penbar .dot.on{box-shadow:none;filter:none}
+button.quiet.on,#cats button.on,#stage .strip button.on{box-shadow:none;filter:none}
 button.quiet.on{font-weight:400}
 button:disabled{opacity:.45;cursor:default}
 #bar{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--panel);border-bottom:1px solid rgba(217,189,124,.22);flex-wrap:wrap}
@@ -55,6 +55,13 @@ body.drag #drop{border-color:var(--on);background:#1e1a14;box-shadow:0 0 0 4px r
 .chips li{padding:3px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--dim);font-size:13px}
 #msg{min-height:1.6em;margin:18px 0 0!important;color:var(--on)!important;white-space:pre-line}
 .note{color:var(--dim);margin:0;font-size:14px}
+.ver {
+  margin-left: 10px;
+  color: #8f7d56;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+}
 #tool iframe{width:100%;height:100%;border:0;display:block}
 #info{display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
 #info>div{box-shadow:var(--lift);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:32px 36px}
@@ -113,14 +120,8 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 #stage input[type=range]{accent-color:var(--on)}
 #stage .drawing .light{bottom:74px}
 /* 浮在照片上的面板：霧面玻璃 */
-#stage .penbar,#stage .light{background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(217,189,124,.22);box-shadow:inset 0 1px 0 rgba(255,244,214,.08),0 12px 32px rgba(0,0,0,.55)}
+#stage .light{background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(217,189,124,.22);box-shadow:inset 0 1px 0 rgba(255,244,214,.08),0 12px 32px rgba(0,0,0,.55)}
 /* 畫筆列 */
-#stage .penbar{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:4px;padding:8px 12px;border-radius:12px}
-.penbar .dot{width:36px;height:36px;padding:0;display:grid;place-items:center;background:none;border:2px solid transparent;border-radius:50%}
-.penbar .dot span{display:block;border-radius:50%}
-.penbar .dot:hover{border-color:var(--dim)}
-.penbar .dot.on{border-color:var(--on)}
-.penbar .sep{width:1px;height:24px;margin:0 6px;background:var(--line)}
 /* X 光側欄：牙位圖、診斷、Ceph 數據 */
 .xinfo h3{margin:0 0 12px;color:var(--on);font-size:18px}
 .xinfo h4{margin:16px 0 2px;color:var(--on);font-size:14px}
@@ -184,7 +185,6 @@ main>section:not([hidden]),.sheet,#stage{animation:panelIn .18s ease-out}
 .sheet{padding:10px;gap:8px}#cats{gap:18px}
 .sheet.face{grid-auto-flow:row;grid-auto-columns:auto;grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
 #stage .body{flex-direction:column}#stage aside{width:auto;max-height:42%;border-left:0;border-top:1px solid var(--line)}
-#stage .penbar{flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 16px)}
 }
 /* 補檔 */
 #btnAdd{color:var(--on);border-color:rgba(217,189,124,.45)}

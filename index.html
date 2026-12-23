@@ -7,7 +7,7 @@
 <!-- 只允許連回這個網站自己：瀏覽器會擋下把病人資料送到其他網站的連線 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title data-en="Orthodontic Report" data-zh="矯正報告">Orthodontic Report</title>
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=20261223">
 </head>
 <body>
 <!-- 文字有兩份：data-en 是英文、data-zh 是中文，由 i18n.js 切換 -->
@@ -41,7 +41,7 @@
       <input id="file" type="file" multiple accept=".json,.stl,.nolic" hidden>
       <p id="msg" role="status"></p>
     </div>
-    <p class="note"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg><span data-en="Files stay locally in this browser — never uploaded." data-zh="檔案只在這台電腦的瀏覽器裡打開，不會上傳。">Files stay locally in this browser — never uploaded.</span></p>
+    <p class="note"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg><span data-en="Files stay locally in this browser — never uploaded." data-zh="檔案只在這台電腦的瀏覽器裡打開，不會上傳。">Files stay locally in this browser — never uploaded.</span><span class="ver"></span></p>
   </section>
   <section id="photos" hidden></section>
   <section id="tool" hidden></section>
@@ -49,13 +49,13 @@
 </main>
 
 <dialog id="dlg"></dialog>
-<script src="i18n.js"></script>
-<script src="intro.js"></script>
-<script src="modules.js"></script>
+<script src="i18n.js?v=20261223"></script>
+<script src="intro.js?v=20261223"></script>
+<script src="modules.js?v=20261223"></script>
 <script src="shared/manifest.js"></script>
-<script src="xray.js"></script>
-<script src="pack.js"></script>
-<script src="photos.js"></script>
-<script src="app.js"></script>
+<script src="xray.js?v=20261223"></script>
+<script src="pack.js?v=20261223"></script>
+<script src="photos.js?v=20261223"></script>
+<script src="app.js?v=20261223"></script>
 </body>
 </html>

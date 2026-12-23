@@ -16,7 +16,7 @@
 | 檔案 | 用途 |
 |---|---|
 | `index.html`、`app.js`、`app.css` | 外框：讀檔、分頁、打包 |
-| `photos.js` | 照片檢視（口外、口內、X 光）、並排、畫筆 |
+| `photos.js` | 照片檢視（口外、口內、X 光）、並排、畫筆（畫筆本身在 `shared/draw_overlay.js`） |
 | `xray.js` | X 光右側的資料：Pano 牙位圖和診斷、Ceph 數據表 |
 | `i18n.js` | 中英文切換。每段文字寫成一對：`['English', '中文']` |
 | `tools_i18n.js` | 分析工具（`shared/`）的英文對照表，有沒翻到的字就在這裡加 |
@@ -54,6 +54,10 @@ VTO 的 `open(3)` 會直接打開第 3 步；這裡只開放疊合微調（含�
 
 新模組先在這裡開發：檔案放 `modules_dev/`，在 `modules.js` 的那一項填 `file`、把 `need` 改成檢查需要的資料（回傳 `['English', '中文']`，沒問題就回傳空字串）。
 移到 ortho_suite：檔案放 `suite/web/` 的子資料夾，在 `diagnosis.html` 加一行 `<script src="/web/vto/vto_tool_v5.js">`，把路徑加進 `tools/sync_modules.py` 的 `WANTED`，再執行 `update_modules.bat`，並清掉 `modules.js` 裡的 `file`。
+
+## 版本號
+- 版本號在 `app.js` 最上面的 `window.REPORT_VERSION`，首頁最下面和左上角的提示會一起更新。
+- 改版時，`index.html` 和 `tools.html` 裡的 `?v=日期` 也要一起改，瀏覽器才不會用舊檔。`shared/` 的模組不用管，它們用內容算出來的編號。
 
 ## 備份
 - `start.bat` 開啟時備份一次；視窗開著時，檔案改完停 60 秒也會自動備份。

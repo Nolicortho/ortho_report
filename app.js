@@ -1,4 +1,8 @@
 /* 主程式：讀檔 → 分頁 → 打開各功能。病人資料只放在記憶體裡（變數 current），按「結束」或關掉網頁就清掉。 */
+// 版本號：只改這一行。格式 v年.月.日，同一天再更新就在後面加 .1、.2。
+// 更新時，index.html 和 tools.html 裡的 ?v= 也要一起改，瀏覽器才不會用舊檔。
+window.REPORT_VERSION = 'v2026.12.23';
+
 (function () {
   const $ = id => document.getElementById(id);
   const MODS = window.REPORT_MODULES;
@@ -188,7 +192,7 @@
     show('tool');
     if (frame && frame.contentWindow.ReportHost) return frame.contentWindow.ReportHost.open(m);
     if (!frame) {                                    // 分析工具放在獨立的框裡，換病人時整個丟掉重開
-      frame = document.createElement('iframe'); I18N.set(frame, ['Analysis tools', '分析工具'], 'title'); frame.src = 'tools.html';
+      frame = document.createElement('iframe'); I18N.set(frame, ['Analysis tools', '分析工具'], 'title'); frame.src = 'tools.html?v=' + window.REPORT_VERSION;
       $('tool').append(frame);
     }
   }
@@ -265,12 +269,15 @@
     get current() { return current; }, dropZone, notice,
     ready: () => { const m = MODS.find(x => x.id === tab); if (current && frame && m && m.global) frame.contentWindow.ReportHost.open(m); },
   };
-  // 打包時讀 STL 用的 bolton_core，和 X 光頁用的牙位圖、Ceph 公式（都和 ortho_suite 同一個檔案）
+  // 版本號：首頁最下面的小字；滑鼠停在左上角的 logo、品牌名稱也看得到
+  document.querySelectorAll('.ver').forEach(e => { e.textContent = window.REPORT_VERSION; });
+  document.querySelectorAll('.bar-logo, .brand').forEach(e => { e.title = window.REPORT_VERSION; });
+  // 照片畫筆用的 draw_overlay，打包時讀 STL 用的 bolton_core，和 X 光頁用的牙位圖、Ceph 公式（都和 ortho_suite 同一個檔案）
   const script = f => new Promise(done => {
     if (!f) return done();
     const e = document.createElement('script');
     e.onload = e.onerror = done; e.src = 'shared/' + f.file + '?v=' + f.v; document.head.append(e);
   });
-  const libs = Promise.all([(window.SHARED_MODULES || []).find(x => /bolton_core/.test(x.file)), ...(window.SHARED_XRAY || [])].map(script));
+  const libs = Promise.all([...(window.SHARED_MODULES || []).filter(x => /draw_overlay|bolton_core/.test(x.file)), ...(window.SHARED_XRAY || [])].map(script));
   end();
 })();

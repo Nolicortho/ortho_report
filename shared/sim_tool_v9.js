@@ -1,4 +1,5 @@
-/* v9：拖曳、拉滑桿更順（位移格子先算好存著、拖曳時用較粗的格子、每一格畫面最多畫一次）；高解析度螢幕的線條變清楚；
+/* v9.1（2026-12-23）：加上「畫筆」：手繪、直線、箭頭、角度（共用模組 web/shared/draw_overlay.js），存成圖片時一起畫進去。
+   v9：拖曳、拉滑桿更順（位移格子先算好存著、拖曳時用較粗的格子、每一格畫面最多畫一次）；高解析度螢幕的線條變清楚；
        輪廓線改成和 VTO 一樣的平滑曲線；U1、L1 可以輸入傾斜角度，Mn 可以繞著髁頭旋轉。
    v8：頦部（Chin）的移動從 Pog′ 往上遞減，到 B′ 為 0；下唇和 B′ 以上不受影響。
    v7：唇形改成圓弧（往嘴巴裡平順捲進去）；U1、L1 的移動往鼻下、下巴平順遞減，不會在某一點突然停住；
@@ -306,14 +307,18 @@ function css(){if(document.getElementById('simCss'))return;const st=document.cre
  #simTool .sc{overflow:auto;flex:1;padding:8px 14px}#simTool table{width:100%;border-collapse:collapse;margin-top:4px}#simTool td{padding:3px 4px;border-bottom:1px solid #374151}
  #simTool td.v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}#simTool h4{margin:12px 0 2px;color:#93c5fd;font-size:13px}
  #simTool .tip{background:#0b1220;border-radius:6px;padding:8px 10px;margin:8px 0;color:#d1d5db;line-height:1.6}#simTool input[type=number]{width:58px;font-family:inherit}
- #simTool input.r{width:52px}#simTool small{color:#9ca3af}`;document.head.appendChild(st)}
+ #simTool input.r{width:52px}#simTool small{color:#9ca3af}
+ #simTool .cv>div>*{pointer-events:auto}
+ #simTool.drawing .cv{cursor:crosshair}
+ #simTool.drawing #smKey{margin-bottom:62px}`;document.head.appendChild(st)}
 async function open(){const src=(typeof images!=='undefined'&&images.f4)||'';if(!src)return alert('還沒有側面照。請先在「① 病例入口」放入側面照。');
   css();if(!M){M=document.createElement('div');M.id='simTool';document.body.appendChild(M);
-  M.innerHTML=`<div class="cv"><canvas></canvas><div style="position:absolute;left:10px;top:10px;display:flex;gap:4px;align-items:center">
+  M.innerHTML=`<div class="cv"><canvas></canvas><div style="position:absolute;left:10px;right:10px;top:10px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;pointer-events:none">
     <button id="smZi">＋</button><button id="smZo">－</button><button id="smZf">整張</button><button id="smMorph">照片變形</button><button id="smLines">輪廓線</button>
+    <button id="smPen" title="在照片上畫重點。打開時把手和照片會固定，不會被拖動">畫筆</button>
     <span style="margin-left:8px;background:rgba(0,0,0,.5);padding:4px 8px;border-radius:6px">治療前 <input type="range" id="smT" min="0" max="100" value="100" style="vertical-align:middle"> 模擬</span>
     <span style="margin-left:6px;background:rgba(0,0,0,.5);padding:4px 8px;border-radius:6px">亮度 <input type="range" id="smB" min="0" max="200" value="100" style="width:90px;vertical-align:middle"> 對比 <input type="range" id="smC" min="50" max="400" value="100" style="width:90px;vertical-align:middle"> <button id="smSil" title="把臉調成黑色剪影，比較不會被眼睛、五官干擾">剪影</button> <button id="smNor">還原</button></span></div>
-    <div style="position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:6px;font-size:12px">橘線＝治療前輪廓　藍線＝模擬後輪廓　黃點＝可拖曳的硬組織把手（空心圈＝原位置）</div></div>
+    <div id="smKey" style="position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:6px;font-size:12px">橘線＝治療前輪廓　藍線＝模擬後輪廓　黃點＝可拖曳的硬組織把手（空心圈＝原位置）</div></div>
    <div class="side"><div class="hd"><b>側貌模擬（軟組織剪影）</b><button id="smRe" title="重新用 AI 抓側面輪廓和軟組織點（會取代口外分析側面的點）">重抓輪廓</button><button class="p" id="smSave">存成圖片</button><button id="smClose">關閉</button></div>
    <div class="sc"><div class="tip">拖曳圖上的黃點，或在下面輸入 mm（前後：＋往前／－往後；上下：＋往上／－往下）。<br>Mx 會帶著 U1 一起動；Mn 會帶著 L1 和 Chin 一起動。U1、L1、Chin 輸入的是「額外」的移動量。<br>角度：U1、L1 ＋唇傾／－舌傾；Mn 繞著髁頭轉，＋張開（下巴往後下）／－閉合（下巴往前上）。<br><small>只是依文獻平均比例的模擬，個體差異很大。</small></div>
    <div id="smIn"></div><div style="margin-top:6px">上唇厚度 <select id="smLip"><option value="thin">薄</option><option value="normal">一般</option><option value="thick">厚</option></select>
@@ -324,6 +329,8 @@ async function open(){const src=(typeof images!=='undefined'&&images.f4)||'';if(
   M.querySelector('#smClose').onclick=()=>{M.style.display='none'};M.querySelector('#smSave').onclick=savePng;M.querySelector('#smRe').onclick=async()=>{if(!confirm('重新用 AI 抓側面輪廓和軟組織點？（口外分析側面的點也會一起更新）'))return;await autoSide(img.src);GEO=REG=null;fit();update();M.querySelector('#smNote').textContent='已重新抓輪廓'};
   M.querySelector('#smZi').onclick=()=>zoomAt(size.w/2,size.h/2,1.4);M.querySelector('#smZo').onclick=()=>zoomAt(size.w/2,size.h/2,1/1.4);M.querySelector('#smZf').onclick=()=>{fit();draw()};
   M.querySelector('#smMorph').onclick=()=>{morph=!morph;btns();draw()};M.querySelector('#smLines').onclick=()=>{lines=!lines;btns();draw()};
+  M.querySelector('#smPen').onclick=()=>setPen(!penOn);
+  M.querySelector('#smPen').hidden=!mountPen();
   M.querySelector('#smT').oninput=e=>{T=+e.target.value/100;touch();scheduleDraw()};M.querySelector('#smT').onchange=settle;
   const setBC=(b,c,g)=>{GS=g||0;BR=b;CT=c;M.querySelector('#smB').value=b;M.querySelector('#smC').value=c;draw()};
   M.querySelector('#smB').oninput=e=>{BR=+e.target.value;touch();scheduleDraw()};M.querySelector('#smC').oninput=e=>{CT=+e.target.value;touch();scheduleDraw()};
@@ -332,8 +339,78 @@ async function open(){const src=(typeof images!=='undefined'&&images.f4)||'';if(
   M.querySelector('#smReset').onclick=()=>{HN.forEach(n=>SM.off[n]=[0,0]);fixRot();save();update()};
   bind();window.addEventListener('resize',()=>{if(M.style.display!=='none'){fit(true);draw()}})}
   M.style.display='flex';M.querySelector('#smLip').value=SM.lip;btns();
+  freshPen(src);
   GEO=null;img=new Image();img.onload=async()=>{GEO=null;fit();if(!geo())await autoSide(src);GEO=REG=null;update()};img.src=src}
 function btns(){M.querySelector('#smMorph').classList.toggle('on',morph);M.querySelector('#smLines').classList.toggle('on',lines)}
+// ---------- 畫筆（共用模組 draw_overlay.js）：筆畫記在照片座標上，不存進病例 ----------
+let pen=null,penOn=false,penBar=null,penPhoto='',still=null;   // still：先存好的底圖，畫線時不用整張重算
+function mountPen(){
+  if(!window.DrawOverlay)return false;
+  pen=DrawOverlay.create({
+    toImage:(x,y)=>toImg(x,y),
+    scale:()=>view.s,
+    redraw:schedulePen,
+  });
+  penBar=DrawOverlay.toolbar({
+    style:pen.style,
+    change:prop=>{
+      if(prop==='mode')pen.cancel();
+      schedulePen();
+    },
+    undo:()=>pen.undo(),
+    clear:()=>pen.clear(),
+  });
+  penBar.hidden=true;
+  M.querySelector('.cv').append(penBar);
+  return true;
+}
+function setPen(on){
+  if(!pen)return;
+  penOn=on;
+  pen.cancel();
+  penBar.hidden=!on;
+  M.classList.toggle('drawing',on);
+  M.querySelector('#smPen').classList.toggle('on',on);
+  cv.style.cursor=on?'crosshair':'grab';
+  draw();
+}
+function freshPen(src){                               // 換了照片（換病人）：清掉上一張的筆畫
+  if(!pen||penPhoto===src)return;
+  penPhoto=src;
+  pen.strokes=[];
+  setPen(false);
+}
+function inkOn(c,sc,ox,oy,done){                       // 把筆畫畫到某一張圖上；done：只畫完成的
+  if(!pen)return;
+  c.setTransform(sc,0,0,sc,ox,oy);
+  pen.draw(c,done);
+}
+let penFrame=0;
+function schedulePen(){                               // 畫線時只換最上面的筆畫，底下的照片用存好的
+  if(penFrame||frame)return;
+  penFrame=requestAnimationFrame(()=>{
+    penFrame=0;
+    if(!still||still.width!==cv.width||still.height!==cv.height)return draw();
+    cx.setTransform(1,0,0,1,0,0);
+    cx.drawImage(still,0,0);
+    const k=size.dpr;
+    inkOn(cx,view.s*k,view.x*k,view.y*k);
+  });
+}
+function keepStill(){
+  if(!penOn){still=null;return}
+  if(!still)still=document.createElement('canvas');
+  still.width=cv.width;
+  still.height=cv.height;
+  still.getContext('2d').drawImage(cv,0,0);
+}
+function penKey(e){                                   // Esc 放棄還沒點完的角度、Ctrl+Z 拿掉最後一筆
+  if(!penOn||!M||M.style.display==='none')return false;
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='range')return false;
+  if(!pen.key(e))return false;
+  e.preventDefault();
+  return true;
+}
 async function autoSide(src){M.querySelector('#smNote').textContent='側面還沒定點，AI 自動定點中…';
   try{const blob=await (await fetch(src)).blob();const r=await (await fetch('/api/face/auto?view=side',{method:'POST',body:blob})).json();if(r.error)throw new Error(r.error);
     const S=rawSide();S.pts=r.pts;S.profile=r.profile||[];S.face=r.face||'right';S.size=r.size;try{localStorage.setItem((typeof LS_KEY!=='undefined'?LS_KEY:'dx')+'::face',JSON.stringify(FaceTool.state))}catch(e){}
@@ -425,7 +502,9 @@ function render(c,sc,ox,oy,t,opt){c.setTransform(sc,0,0,sc,ox,oy);const G=geo(),
     if(len(SM.off[n])>0.5){c.beginPath();c.moveTo(...b0);c.lineTo(...p);c.stroke()}
     c.fillStyle=dragH===n?'#fde047':'#facc15';c.strokeStyle='#1e3a8a';c.lineWidth=1.5*px;c.beginPath();c.arc(p[0],p[1],7*px,0,7);c.fill();c.stroke();
     c.font=`bold ${13*px}px sans-serif`;c.lineWidth=3*px;c.strokeStyle='rgba(0,0,0,.7)';c.strokeText(n,p[0]-G.dir*34*px-8*px,p[1]-9*px);c.fillStyle='#fff';c.fillText(n,p[0]-G.dir*34*px-8*px,p[1]-9*px)})}
-function draw(){if(!cx)return;cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height);if(!img||!img.naturalWidth)return;const k=size.dpr;render(cx,view.s*k,view.x*k,view.y*k,T,{px:k})}
+function draw(){if(!cx)return;cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height);if(!img||!img.naturalWidth)return;const k=size.dpr;render(cx,view.s*k,view.x*k,view.y*k,T,{px:k});
+  keepStill();
+  inkOn(cx,view.s*k,view.x*k,view.y*k)}
 let frame=0,dirtyField=false,panelAt=0,panelTimer=0;
 function scheduleDraw(){                              // 同一格畫面裡不管動了幾次，只算一次、畫一次
   if(frame)return;
@@ -442,12 +521,34 @@ function quickPanel(){                                // 拖曳時，右邊的�
 let dragging=false;
 function bind(){let down=null;const vis=()=>M&&M.style.display!=='none';
   cv.onwheel=e=>{e.preventDefault();const d=Math.max(-60,Math.min(60,e.deltaMode===1?e.deltaY*16:e.deltaY));zoomAt(e.offsetX,e.offsetY,Math.exp(-d*0.0025))};
-  cv.onmousedown=e=>{GEO=null;dragging=busy=true;const G=geo();const q=toImg(e.offsetX,e.offsetY);let h=null;if(G)HN.forEach(n=>{if(dist(hpos(G,n),q)<12/view.s)h=n});
+  cv.oncontextmenu=e=>{if(penOn)e.preventDefault()};
+  window.addEventListener('keydown',penKey);
+  let inking=false;
+  cv.onmousedown=e=>{
+    if(penOn){
+      inking=e.button===0;
+      pen.down(e.offsetX,e.offsetY,e.button);
+      return;
+    }
+    GEO=null;dragging=busy=true;const G=geo();const q=toImg(e.offsetX,e.offsetY);let h=null;if(G)HN.forEach(n=>{if(dist(hpos(G,n),q)<12/view.s)h=n});
     down={x:e.offsetX,y:e.offsetY,vx:view.x,vy:view.y,h,o0:h?SM.off[h].slice():null,q0:q};dragH=h;cv.style.cursor=h?'move':'grabbing'};
-  window.addEventListener('mousemove',e=>{if(!down||!vis())return;const r=cv.getBoundingClientRect(),ox=e.clientX-r.left,oy=e.clientY-r.top;
+  window.addEventListener('mousemove',e=>{
+    if(!vis()||!(down||penOn))return;
+    const r=cv.getBoundingClientRect(),ox=e.clientX-r.left,oy=e.clientY-r.top;
+    if(penOn){
+      pen.move(ox,oy);
+      return;
+    }
     if(down.h){const q=toImg(ox,oy);SM.off[down.h]=[down.o0[0]+q[0]-down.q0[0],down.o0[1]+q[1]-down.q0[1]];dirtyField=true;scheduleDraw();quickPanel()}
     else{view.x=down.vx+ox-down.x;view.y=down.vy+oy-down.y;scheduleDraw()}});
-  window.addEventListener('mouseup',()=>{if(!down)return;down=null;dragH=null;dragging=busy=false;cv.style.cursor='grab';
+  window.addEventListener('mouseup',e=>{
+    if(inking){
+      const r=cv.getBoundingClientRect();
+      inking=false;
+      pen.up(e.clientX-r.left,e.clientY-r.top);
+      return;
+    }
+    if(!down)return;down=null;dragH=null;dragging=busy=false;cv.style.cursor='grab';
     clearTimeout(panelTimer);panelTimer=0;save();update()})}
 const f1=x=>(Math.round(x*10)/10).toFixed(1),sg=x=>(x>0.04?'+':'')+f1(x);
 const TURN={U1:'＋唇傾／－舌傾',L1:'＋唇傾／－舌傾',Mn:'＋張開（下巴往後下）／－閉合（下巴往前上）'};
@@ -473,11 +574,24 @@ function ratios(){const box=M.querySelector('#smRat');box.innerHTML='<table>'+RO
   '</table><div style="margin-top:6px"><small>黃底＝暫定值（沒有東亞文獻），請用你找到的台大資料替換。</small> <button id="smRatDef">恢復預設</button></div>';
   box.querySelectorAll('input').forEach(x=>x.onchange=()=>{const v=parseFloat(x.value);if(isFinite(v)){setP(RAT,x.dataset.p,v);saveRat();update()}});
   box.querySelector('#smRatDef').onclick=()=>{if(confirm('比例全部恢復預設？')){RAT=clone(DEF);saveRat();update()}}}
+function coverInk([x0,y0,x1,y1]){                      // 標註畫在平常的範圍外面時，存圖的範圍跟著放大
+  const all=pen?pen.strokes.flatMap(k=>k.pts.map(p=>[p,k.width*2+(k.type==='angle'?90:16)*k.px])):[];
+  all.forEach(([p,pad])=>{
+    x0=Math.min(x0,p[0]-pad);
+    y0=Math.min(y0,p[1]-pad);
+    x1=Math.max(x1,p[0]+pad);
+    y1=Math.max(y1,p[1]+pad);
+  });
+  return [Math.max(0,x0),Math.max(0,y0),Math.min(img.naturalWidth,x1),Math.min(img.naturalHeight,y1)];
+}
 // 存成圖片：左＝治療前、右＝模擬（照片變形＋輪廓線），存進病人資料夾
 async function savePng(){const G=geo();if(!G)return;const P=G.P,ks=KEYS.filter(k=>P[k]);
-  const x0=Math.max(0,Math.min(...ks.map(k=>P[k][0]))-1.1*G.L),x1=Math.min(img.naturalWidth,Math.max(...ks.map(k=>P[k][0]))+.45*G.L),y0=Math.max(0,(P["G'"]||P["Na'"]||P.Pn)[1]-.35*G.L),y1=Math.min(img.naturalHeight,P["Me'"][1]+.45*G.L);
+  let x0=Math.max(0,Math.min(...ks.map(k=>P[k][0]))-1.1*G.L),x1=Math.min(img.naturalWidth,Math.max(...ks.map(k=>P[k][0]))+.45*G.L),y0=Math.max(0,(P["G'"]||P["Na'"]||P.Pn)[1]-.35*G.L),y1=Math.min(img.naturalHeight,P["Me'"][1]+.45*G.L);
+  [x0,y0,x1,y1]=coverInk([x0,y0,x1,y1]);
   const ph=900,s=ph/(y1-y0),pw=Math.round((x1-x0)*s),c=document.createElement('canvas');c.width=pw*2+30;c.height=ph+90;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
-  const ml=morph;[[0,0],[1,pw+30]].forEach(([t,ox])=>{g.save();g.beginPath();g.rect(ox,40,pw,ph);g.clip();morph=true;render(g,s,ox-x0*s,40-y0*s,t,{noHandles:true,fine:true});g.restore()});morph=ml;
+  const ml=morph;[[0,0],[1,pw+30]].forEach(([t,ox])=>{g.save();g.beginPath();g.rect(ox,40,pw,ph);g.clip();morph=true;render(g,s,ox-x0*s,40-y0*s,t,{noHandles:true,fine:true});
+    if(t)inkOn(g,s,ox-x0*s,40-y0*s,true);              // 標註畫在右邊的模擬結果上
+    g.restore()});morph=ml;
   g.setTransform(1,0,0,1,0,0);g.fillStyle='#222';g.font='bold 24px sans-serif';g.fillText('治療前',10,30);g.fillText('模擬',pw+40,30);
   const {hard}=softHV(G),mv=HN.filter(n=>len(hard[n])>=0.05).map(n=>`${n} ${hard[n][0]>=0?'前':'後'}${f1(Math.abs(hard[n][0]))}${Math.abs(hard[n][1])>=0.05?(hard[n][1]>0?' 上':' 下')+f1(Math.abs(hard[n][1])):''} mm`).join('、');
   const word={U1:['唇傾','舌傾'],L1:['唇傾','舌傾'],Mn:['張開','閉合']},turned=Object.keys(SM.rot).filter(n=>Math.abs(SM.rot[n])>=.5).map(n=>`${n} ${word[n][SM.rot[n]>0?0:1]} ${f1(Math.abs(SM.rot[n]))}°`).join('、');
@@ -498,5 +612,6 @@ insertBar();
 if(typeof collectState==='function'){const oc=window.collectState;window.collectState=function(){return Object.assign(oc(),{sim:JSON.parse(JSON.stringify(SM))})}}
 if(typeof loadCase==='function'){const ol=window.loadCase;window.loadCase=function(e){const f=e&&e.target&&e.target.files&&e.target.files[0];
   if(f&&f.text)f.text().then(t=>{try{const d=JSON.parse(t);if(d.sim){Object.assign(SM,d.sim);fixRot(d.sim.rot);save()}}catch(x){}});return ol(e)}}
-window.SimTool={open,state:SM,sidePts,fullSide,spread,lipCurl,smooth,chinUp,softHV:()=>{const G=geo();return G?softHV(G):null},ratios:()=>RAT};
+window.SimTool={open,state:SM,sidePts,fullSide,spread,lipCurl,smooth,chinUp,softHV:()=>{const G=geo();return G?softHV(G):null},ratios:()=>RAT,
+  pen:{key:penKey,abort:()=>!!pen&&penOn&&pen.abort(),get on(){return penOn}}};
 })();

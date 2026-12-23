@@ -60,7 +60,17 @@
     // VTO
     'X 光片': 'X-ray',
     '照片': 'Photo',
-    '格線': 'Grid',
+    '格線': 'Grid', '固定在畫面上的水平、垂直格線': 'Level horizontal and vertical lines, fixed to the screen',
+    // 外觀分析的旋轉、側貌模擬的畫筆
+    '歸零': 'Zero',
+    '照片旋轉角度（−15～＋15）': 'Photo rotation in degrees (−15 to +15)',
+    '轉照片，點和線會一起轉；數值和存檔的點位不變': 'Rotate the photo with its points and lines. The saved landmarks do not change',
+    '在照片上畫重點。打開時把手和照片會固定，不會被拖動': 'Draw on the photo. While on, the handles and the photo stay in place',
+    '手繪': 'Freehand',
+    '直線': 'Straight line',
+    '角度：依序點第一邊、頂點、第二邊': 'Angle: click side, corner, side',
+    '香檳金': 'Champagne gold',
+    '青綠色': 'Teal',
     '原本的線': 'Original lines',
     '復原': 'Undo',
     '重做': 'Redo',
