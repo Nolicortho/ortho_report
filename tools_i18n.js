@@ -30,6 +30,7 @@
     '上顎（Le Fort I）': 'Maxilla (Le Fort I)', '下顎（BSSO／IVRO）': 'Mandible (BSSO/IVRO)', '上門牙（矯正）': 'Upper incisor (ortho)', '下門牙（矯正）': 'Lower incisor (ortho)', '頦部（頦成形）': 'Chin (genioplasty)',
     '上唇厚度': 'Upper lip thickness', '薄': 'Thin', '一般': 'Average', '厚': 'Thick', '全部歸零': 'Reset all', '軟組織移動（模擬）': 'Soft tissue movement (simulated)', '鼻尖': 'Nose tip', '鼻下點 Sn': 'Subnasale Sn', '口裂': 'Stomion',
     '治療前 → 模擬': 'Before → Simulated', '上唇 對 E-line': 'Upper lip to E-line', '下唇 對 E-line': 'Lower lip to E-line', '下顎、頦部依移動方向自動用「前移」或「後退」的比例。': 'Mandible and chin use advancement or setback ratios by direction.', '沒有移動': 'No movement',
+    '照片的側面輪廓只抓到下巴前面，下巴底下的線是估計的。': 'The photo outline stops at the front of the chin. The line under the chin is an estimate.',
     // VTO
     'X 光片': 'X-ray',
     '照片': 'Photo',
