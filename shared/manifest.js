@@ -26,7 +26,7 @@ window.SHARED_MODULES = [
   },
   {
     "file": "bolton_tool_v16.js",
-    "v": "b80c29e629"
+    "v": "99dcd4ca28"
   },
   {
     "file": "vto_tool_v5.js",

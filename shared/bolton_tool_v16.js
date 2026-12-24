@@ -1,4 +1,4 @@
-/* 2026-12-24（檔名不變）：Bolton 聚焦模式、加大的隱形點擊範圍、優先抓目前這顆牙、近遠心點高低差警示。只改畫面和操作，量測公式和存檔格式沒有動。 */
+/* 2026-12-24（檔名不變）：Bolton 先點牙位徽章、再調那顆牙的 M／D 點；加大的隱形點擊範圍；近遠心點高低差警示。只改畫面和操作，量測公式和存檔格式沒有動。 */
 /* v16：模型檢視的角度按鈕、看哪一顎都移到右邊面板（拿掉上顎透明度）；加上 TPA、Nance、MSE、LHA（model_show_v2.js）。 */
 /* v15：模型檢視可以只看上顎、只看下顎；加上畫筆和裝置圖示（model_show_v1.js）。 */
 /* v14：卡尺可以「傾斜」（紫色把手，頰側／正面看時拖）：沿牙齒長軸量近遠心寬度。
@@ -79,23 +79,53 @@ function rotDrag(e){const H=host(),t=curTooth(),X=MESH[ST.arch];if(!H||!t||!X)re
   let ang=Math.round(Math.atan2(b[0]*ax[1]-b[1]*ax[0],b[0]*ax[0]+b[1]*ax[1])*180/Math.PI*2)/2;ang=Math.max(-60,Math.min(60,ang));
   if(ang)R[t]=ang;else delete R[t];NOPANEL=true;refresh();NOPANEL=false;const el=M.querySelector('#btRotV');if(el)el.textContent=ang?(ang>0?'+':'')+ang+'°':'沿牙弓'}
 let CAL=null;
-// ---------- 聚焦模式、隱形點擊範圍、高低差警示（只影響畫面和操作，不影響量測）----------
+// ---------- 先選牙位再調點、隱形點擊範圍、高低差警示（只影響畫面和操作，不影響量測）----------
 // 單位都是 mm
-const FOCUS={cur:.43,mate:.34,other:.2,curGhost:.6,mateGhost:.5,otherOpacity:.3,lineOpacity:.22};   // 目前的點、同一顆牙的另一點、其他牙
+const LOOK={
+  cur:{r:.42,ghost:.6},                              // 正在調整的點；ghost＝被牙齒擋住時的透明度
+  mate:{r:.38,ghost:.45},                            // 同一顆牙的另一點
+  other:{r:.3,ghost:.45},                            // 其他牙（只有「顯示全部 MD 點」時才畫）
+};
 const HIT_R={tooth:.9,handle:.95,arc:.6,other:.45};                                      // 滑鼠抓得到的半徑（看不見）
 const DZ={warn:1.2,bad:2};                                                               // 近、遠心點高低差的門檻
 const DZ_LINE={ok:0xfacc15,warn:0xfb923c,bad:0xff6b6b};
 const DZ_TEXT={ok:'#a89f8f',warn:'#fb923c',bad:'#f87171'};
-const FOCUS_KEY='btFocus';                                                               // 只存在瀏覽器，不存進病例
-let focusOn=true;
+const SHOW_ALL_KEY='btShowAllMD';                                                        // 只存在瀏覽器，不存進病例
+let showAll=false;
 try{
-  focusOn=localStorage.getItem(FOCUS_KEY)!=='0';
+  showAll=localStorage.getItem(SHOW_ALL_KEY)==='1';
 }catch(e){}
-function setFocus(on){
-  focusOn=on;
+function setShowAll(on){
+  showAll=on;
   try{
-    localStorage.setItem(FOCUS_KEY,on?'1':'0');
+    localStorage.setItem(SHOW_ALL_KEY,on?'1':'0');
   }catch(e){}
+  refresh();
+}
+// 選牙：cur＝目前這一點在 PTS() 的第幾個；-1＝沒有選牙，只看牙位
+let lastTooth=null;
+function selectTooth(t){
+  const ix=PTS().findIndex(([k])=>k===t+'m');
+  if(ix<0)return;
+  cur=ix;
+  refresh();
+}
+function overview(on){
+  if(on){
+    lastTooth=curTooth();
+    cur=-1;
+    refresh();
+    return;
+  }
+  cur=0;
+  if(lastTooth)selectTooth(lastTooth);
+  if(curTooth()!==lastTooth)refresh();
+}
+function step(dir){                                  // 上一點、下一點
+  const n=PTS().length;
+  if(!n)return;
+  if(cur<0)cur=dir>0?0:n-1;
+  else cur=(cur+n+dir)%n;
   refresh();
 }
 const BALLS={};
@@ -134,29 +164,21 @@ function addRing(marker,geo){                        // 目前這一點外面的
   });
 }
 function addPoint(H,k,pos,isCur){                    // 畫一個可以拖的點
-  const bolton=ST.mode==='bolton',focus=bolton&&focusOn,mine=bolton&&parseInt(k)===curTooth();
+  const bolton=ST.mode==='bolton',mine=bolton&&parseInt(k)===curTooth();
+  if(bolton&&!mine&&!showAll)return;                                       // 其他牙的點不畫，也不在可以抓的名單裡
   const side=k.slice(-1)==='m'?0xf87171:0x60a5fa;                          // 近心紅、遠心藍
   const base=ST.mode==='cos'?.4:.3;
-  let r=isCur?base*1.5:base,color=isCur?0xfacc15:bolton?side:0xff3b3b,ghost=.28,solid=true;
-  if(focus){
-    r=isCur?FOCUS.cur:mine?FOCUS.mate:FOCUS.other;
-    ghost=isCur?FOCUS.curGhost:FOCUS.mateGhost;
-    if(!mine){
-      color=0x94a3b8;
-      ghost=FOCUS.otherOpacity;
-      solid=false;
-    }
-  }
+  const look=bolton?(isCur?LOOK.cur:mine?LOOK.mate:LOOK.other):{r:isCur?base*1.5:base,ghost:.28};
+  const color=isCur?0xfacc15:bolton?side:0xff3b3b;
+  const {r,ghost}=look;
   const geo=ball(r);
   const s=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,depthTest:false,transparent:true,opacity:ghost}));   // 淡的：被擋住時看到這個
   s.renderOrder=10;
   s.position.set(...pos);
-  if(solid){
-    const front=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color}));  // 實心：點在看得到的面上才看得到
-    front.renderOrder=11;
-    s.add(front);
-  }
-  if(focus&&isCur)addRing(s,geo);
+  const front=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color}));    // 實心：點在看得到的面上才看得到
+  front.renderOrder=11;
+  s.add(front);
+  if(bolton&&isCur)addRing(s,geo);
   H.add(s);
   addHit(s,k,Math.max(r,isCur||mine?HIT_R.tooth:HIT_R.other),r);
 }
@@ -232,6 +254,119 @@ function grabOffset(ev,k){                           // 沒有剛好點在中心
   const r=R3.domElement.getBoundingClientRect();
   return [r.left+(v.x+1)/2*r.width-ev.clientX,r.top+(1-v.y)/2*r.height-ev.clientY];
 }
+// ---------- 牙位徽章：點哪顆牙，就調哪顆牙 ----------
+const BADGE_LIFT=3;                                  // 比近遠心點往咬合面抬高多少 mm
+const badges={};
+function badge(t){                                   // 每顆牙只建立一次，之後只改位置
+  if(badges[t])return badges[t];
+  const e=document.createElement('div');
+  e.className='bt-tooth';
+  e.textContent=t;
+  e.title='調整 '+t;
+  const canvas=R3.domElement;
+  const relay=ev=>{                                  // 右鍵平移、滾輪縮放交給下面的模型
+    ev.preventDefault();
+    canvas.dispatchEvent(new ev.constructor(ev.type,ev));
+  };
+  e.addEventListener('mousedown',ev=>{
+    if(ev.button!==0||nearPoint(ev,e))return relay(ev);
+    ev.preventDefault();
+    selectTooth(t);
+  });
+  e.addEventListener('wheel',relay,{passive:false});
+  e.addEventListener('contextmenu',ev=>ev.preventDefault());
+  labelBox.appendChild(e);
+  badges[t]=e;
+  return e;
+}
+function nearPoint(ev,e){                            // 徽章剛好蓋到目前這顆牙的點或把手時，離滑鼠近的優先
+  const got=pick(ev);
+  if(!got||(got.k!=='ROT'&&got.k!=='TILT'&&parseInt(got.k)!==curTooth()))return false;
+  if(+e.textContent===curTooth())return true;
+  const r=e.getBoundingClientRect(),ppm=R3.domElement.clientHeight/VS;
+  const toBadge=Math.hypot(ev.clientX-r.left-r.width/2,ev.clientY-r.top-r.height/2);
+  return got.off<=got.seen||got.off*ppm<toBadge;
+}
+const inInset=(x,y)=>!!INS&&x>INS.x-20&&x<INS.x+INS.w+20&&y>INS.y-30&&y<INS.y+INS.h;
+function toScreen(p,obj){                            // 模型上的點 → 畫面上的 px
+  const v=new THREE.Vector3(...p).applyMatrix4(obj.matrixWorld).project(camera),el=R3.domElement;
+  return [(v.x+1)/2*el.clientWidth,(1-v.y)/2*el.clientHeight];
+}
+function placeBadges(H){
+  const X=MESH[ST.arch],active=ST.mode==='bolton'&&H&&X,P=A().pts,sel=curTooth();
+  const list=[],spots={},ppm=R3.domElement.clientHeight/VS;
+  if(active)TEETH[ST.arch].forEach(t=>{
+    const one=P[t+'m']||P[t+'d'];
+    if(!one||A().missing[t])return;
+    const c=midC(ST.arch,t)||C.toC(X.F,one),top=C.fromC(X.F,[c[0],c[1],c[2]+BADGE_LIFT]);
+    const [x,y]=toScreen(top,H);
+    list.push({t,x,y,z:new THREE.Vector3(...top).applyMatrix4(H.matrixWorld).z});
+  });
+  // 被另一側的牙擋住、或和比較靠近鏡頭的徽章疊在一起，就不放；目前這顆牙一定放
+  const covered=a=>list.some(b=>{
+    if(b===a)return false;
+    const dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);
+    if(b.z-a.z>12&&dx<4.5*ppm&&dy<8*ppm)return true;
+    return Math.hypot(dx,dy)<18&&(b.t===sel||b.z>a.z);
+  });
+  list.forEach(a=>{
+    if(!inInset(a.x,a.y)&&(a.t===sel||!covered(a)))spots[a.t]=[a.x,a.y];
+  });
+  Object.keys(spots).forEach(badge);
+  Object.entries(badges).forEach(([t,e])=>{
+    const at=spots[t];
+    e.style.display=at?'':'none';
+    if(!at)return;
+    e.style.left=at[0]+'px';
+    e.style.top=at[1]+'px';
+    e.classList.toggle('on',+t===sel);
+  });
+}
+function sideLetters(H){                             // 目前這顆牙的點旁邊寫 M、D，往牙齒外側偏一點
+  const t=curTooth();
+  if(ST.mode!=='bolton'||!H||!t)return;
+  const at=s=>A().pts[t+s]&&toScreen(disp(t+s),H),spot={m:at('m'),d:at('d')};
+  ['m','d'].forEach(s=>{
+    const p=spot[s],q=spot[s==='m'?'d':'m'];
+    if(!p)return;
+    let dx=1,dy=0;
+    const len=q?Math.hypot(p[0]-q[0],p[1]-q[1]):0;
+    if(len>1){
+      dx=(p[0]-q[0])/len;
+      dy=(p[1]-q[1])/len;
+    }
+    const x=p[0]+dx*17,y=p[1]+dy*17;
+    if(inInset(x,y))return;
+    const e=document.createElement('div');
+    e.className='lab bt-side '+s;
+    e.textContent=s.toUpperCase();
+    e.style.left=x+'px';
+    e.style.top=y+'px';
+    labelBox.appendChild(e);
+  });
+}
+function tiltSeen(H){                                // 從咬合面看，傾斜把手正好在牙齒上面，不寫字，免得蓋住點
+  const [x,y]=toScreen(CAL.tilt,H),[u,v]=toScreen(CAL.top||CAL.rot,H);
+  return Math.hypot(x-u,y-v)>24;
+}
+function widthLabel(H,txt){                          // 寬度寫在牙齒舌側（旋轉把手的另一邊），不蓋住 M、D 點
+  const t=CAL.t,P=A().pts,[mx,my]=toScreen(P[t+'m'],H),[dx,dy]=toScreen(P[t+'d'],H),[rx,ry]=toScreen(CAL.rot,H);
+  const cx=(mx+dx)/2,cy=(my+dy)/2,len=Math.hypot(dx-mx,dy-my)||1;
+  let nx=-(dy-my)/len,ny=(dx-mx)/len;
+  const toRot=nx*(rx-cx)+ny*(ry-cy);
+  if(toRot>8||(Math.abs(toRot)<=8&&ny<0)){
+    nx=-nx;
+    ny=-ny;
+  }
+  const x=cx+nx*46,y=cy+ny*30;
+  if(inInset(x,y))return;
+  const e=document.createElement('div');
+  e.className='lab';
+  e.textContent=txt;
+  e.style.left=x+'px';
+  e.style.top=y+'px';
+  labelBox.appendChild(e);
+}
 function setCursor(c){
   if(R3&&R3.domElement.style.cursor!==c)R3.domElement.style.cursor=c;
 }
@@ -256,7 +391,37 @@ function css(){if(document.getElementById('btCss'))return;const s=document.creat
  #btTool button{background:#3b4a57;color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;font-family:inherit;font-size:13px}#btTool button.p{background:#2f6f8f}#btTool button.on{background:#c8a24a;color:#111}
  #btTool .sc{overflow:auto;flex:1;padding:8px 14px}#btTool .bt-views>div{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0 11px}#btTool .tip{background:#0b1220;border-radius:6px;padding:8px 10px;margin:8px 0;color:#d1d5db;line-height:1.6}
  #btTool table{width:100%;border-collapse:collapse}#btTool td{padding:2px 4px;border-bottom:1px solid #374151}#btTool td.v{text-align:right;font-variant-numeric:tabular-nums}#btTool tr.on td{background:#2f6f8f}
- #btTool input[type=number]{width:56px;font-family:inherit}#btTool h4{margin:10px 0 2px;color:#93c5fd;font-size:13px}#btTool small{color:#9ca3af}#btTool .big{font-size:20px;font-weight:700;color:#fde68a}#btTool #btSec{position:absolute;left:0;top:0;width:100%;height:100%;z-index:5;display:none;background:transparent;cursor:crosshair}#btTool label{cursor:pointer}`;document.head.appendChild(s)}
+ #btTool input[type=number]{width:56px;font-family:inherit}#btTool h4{margin:10px 0 2px;color:#93c5fd;font-size:13px}#btTool small{color:#9ca3af}#btTool .big{font-size:20px;font-weight:700;color:#fde68a}#btTool #btSec{position:absolute;left:0;top:0;width:100%;height:100%;z-index:5;display:none;background:transparent;cursor:crosshair}#btTool label{cursor:pointer}
+ #btTool .bt-tooth {
+   position: absolute;
+   transform: translate(-50%, -50%);
+   padding: 2px 6px;
+   border: 1px solid rgba(168, 159, 143, .55);
+   border-radius: 999px;
+   background: rgba(15, 14, 12, .78);
+   backdrop-filter: blur(3px);
+   color: #f0ebe1;
+   font: bold 12px/16px sans-serif;
+   pointer-events: auto;
+   cursor: pointer;
+   user-select: none;
+ }
+ #btTool .bt-tooth:hover {
+   border-color: #e7cfa0;
+   box-shadow: 0 0 0 1px #e7cfa0;
+   transform: translate(-50%, -50%) scale(1.12);
+ }
+ #btTool .bt-tooth.on {
+   border-color: #f3e3bd;
+   background: #d9bd7c;
+   color: #15110a;
+   cursor: default;
+ }
+ #btTool .bt-side { font-size: 14px }
+ #btTool .bt-side.m { color: #fca5a5 }
+ #btTool .bt-side.d { color: #93c5fd }
+ #btTool td.bt-pick { cursor: pointer }
+ #btTool td.bt-pick:hover { color: #e7cfa0 }`;document.head.appendChild(s)}
 async function open(mode,view){if(!window.THREE)return alert('3D 元件沒有載入（web/vendor/three.min.js）');css();
   if(!M){M=document.createElement('div');M.id='btTool';document.body.appendChild(M);
   M.innerHTML=`<div class="cv"><canvas id="btOv" style="pointer-events:none;z-index:2"></canvas><div id="btLabs" style="position:absolute;inset:0;pointer-events:none;z-index:3"></div>
@@ -383,10 +548,9 @@ function refresh(){if(!M)return;CAL=null;const P=SP(),L=PTS();if(cur>=L.length)c
   markers={};
   hitTargets=[];
   dropExtra();
-  const V=(p)=>new THREE.Vector3(...p),line=(a,b,col,dash,opacity)=>{
+  const V=(p)=>new THREE.Vector3(...p),line=(a,b,col,dash)=>{
     const g=new THREE.BufferGeometry().setFromPoints([V(a),V(b)]);
     const look={color:col,depthTest:false};
-    if(opacity)Object.assign(look,{transparent:true,opacity});
     const l=new THREE.Line(g,dash?new THREE.LineDashedMaterial({...look,dashSize:.6,gapSize:.4}):new THREE.LineBasicMaterial(look));
     if(dash)l.computeLineDistances();
     l.renderOrder=9;
@@ -399,8 +563,8 @@ function refresh(){if(!M)return;CAL=null;const P=SP(),L=PTS();if(cur>=L.length)c
     });
     if(ST.mode==='bolton')TEETH[ST.arch].forEach(t=>{
       const mine=t===curTooth();
-      if(!P[t+'m']||!P[t+'d']||(mine&&ST.caliper!==false))return;
-      line(disp(t+'m'),disp(t+'d'),0x94a3b8,false,focusOn&&!mine?FOCUS.lineOpacity:0);
+      if(!P[t+'m']||!P[t+'d']||(mine?ST.caliper!==false:!showAll))return;
+      line(disp(t+'m'),disp(t+'d'),0x94a3b8);
     });
     if(ST.mode==='bolton'&&ST.caliper!==false)caliper(curTooth(),H);
     if(ST.mode==='bolton'&&A().arc&&A().arc.on){const ar=arcCalc(ST.arch);if(ar){for(let i=1;i<ar.pts3.length;i++)line(ar.pts3[i-1],ar.pts3[i],0x4ade80);
@@ -444,7 +608,10 @@ function panel(){const sc=M.querySelector('#btSc'),L=PTS(),k=L[cur],f=x=>x==null
     sc.querySelector('#btMeas').onclick=()=>{measOn=!measOn;measA=null;refresh()};sc.querySelector('#btMeasC').onclick=()=>{ST.meas=[];measA=null;save();refresh()};return}
   if(ST.mode==='bolton'){
     sc.innerHTML=`<div style="display:flex;gap:4px"><button data-a="upper" style="flex:1" class="${ST.arch==='upper'?'on':''}">上顎</button><button data-a="lower" style="flex:1" class="${ST.arch==='lower'?'on':''}">下顎</button></div>
-     <div class="tip"><button data-focus class="${focusOn?'on':''}" style="float:right;padding:3px 10px" title="開：只突顯目前這顆牙，其他牙變成灰色小點。關：全部的點都用紅、藍色。按住 Shift 點＝不會換到別顆牙">聚焦</button><b>${NAME[ST.arch]}</b>　下一點：<b style="color:#facc15">${k?k[1]:'—'}</b><br><small>${MESH[ST.arch]?MESH[ST.arch].rel:''}</small><div id="btDz"></div>
+     <div style="display:flex;gap:6px;margin-top:6px">
+       <button data-overview class="${cur<0?'on':''}" style="flex:1" title="不選任何一顆牙，只看牙位分布。在模型外的空白處雙擊也可以">只看牙位</button>
+       <button data-mdall class="${showAll?'on':''}" style="flex:1" title="同時看到整顎每顆牙的近心（紅）、遠心（藍）點">顯示全部 MD 點</button></div>
+     <div class="tip"><b>${NAME[ST.arch]}</b>　下一點：<b style="color:#facc15">${k?k[1]:'—'}</b><br><small>點模型上的牙位數字＝換牙</small><br><small>${MESH[ST.arch]?MESH[ST.arch].rel:''}</small><div id="btDz"></div>
        ${curTooth()&&ST.caliper!==false?`<div style="margin-top:6px;padding-top:6px;border-top:1px solid #374151">${curTooth()} 的卡尺方向 <b id="btRotV" style="color:#fde68a">${((A().rot||{})[curTooth()]||0)?((A().rot||{})[curTooth()]>0?'+':'')+(A().rot||{})[curTooth()]+'°':'沿牙弓'}</b>
          <button data-rot="-2" title="快捷鍵 [">⟲ 2°</button> <button data-rot="2" title="快捷鍵 ]">⟳ 2°</button> <button data-rot="0">回到沿牙弓</button>
          <br>傾斜（沿牙齒長軸） <b id="btTiltV" style="color:#c4b5fd">${((A().tilt||{})[curTooth()]||0)?((A().tilt||{})[curTooth()]>0?'+':'')+(A().tilt||{})[curTooth()]+'°':'0°'}</b> <button data-tilt="-2">◁ 2°</button> <button data-tilt="2">▷ 2°</button> <button data-tilt="0">歸零</button>
@@ -454,16 +621,18 @@ function panel(){const sc=M.querySelector('#btSc'),L=PTS(),k=L[cur],f=x=>x==null
        <div style="font-size:12px;color:#9ca3af;margin-top:2px">把紅點、藍點拖到近心、遠心最突出的地方，讓兩片面剛好夾住牙齒；點偏頰側、舌側、高低都不影響長度。</div>
 </div>
      <label style="display:block;margin-top:6px"><input type="checkbox" id="btLink" ${ST.link?'checked':''}> 相鄰兩顆牙的接觸點一起放、一起拖 <small>（預設關閉：每顆牙的近心、遠心各自點）</small></label>
-     <div style="font-size:12px;color:#9ca3af;margin-top:2px"><span style="color:#f87171">●</span> 近心　<span style="color:#60a5fa">●</span> 遠心（畫面上各往自己的牙齒內側偏一點，避免疊在一起；量的是原位置）</div>
+     <div style="font-size:12px;color:#9ca3af;margin-top:2px"><span style="color:#f87171">●</span> 近心　<span style="color:#60a5fa">●</span> 遠心${showAll?'（畫面上各往自己的牙齒內側偏一點，避免疊在一起；量的是原位置）':''}</div>
      <div id="btAIs" style="color:#9ca3af;margin-top:4px">${A().manualOnly&&!Object.keys(A().pts).length?'已清除：請從 '+(k?k[1]:'')+' 開始自己點':''}</div>
      <table><tr><td><small>牙位</small></td><td class="v"><small>寬度 mm</small></td><td class="v"><small>手動</small></td><td class="v"><small>缺</small></td></tr>${TEETH[ST.arch].map(t=>{const w=width(ST.arch,t),on=k&&parseInt(k[0])===t;
-       return `<tr class="${on?'on':''}"><td>${t}</td><td class="v">${f(w)}</td><td class="v"><input type="number" step="0.1" data-t="${t}" value="${A().manual[t]||''}"></td><td class="v"><input type="checkbox" data-mi="${t}" ${A().missing[t]?'checked':''}></td></tr>`}).join('')}</table>`;
+       return `<tr class="${on?'on':''}"><td class="bt-pick" data-pick="${t}">${t}</td><td class="v bt-pick" data-pick="${t}">${f(w)}</td><td class="v"><input type="number" step="0.1" data-t="${t}" value="${A().manual[t]||''}"></td><td class="v"><input type="checkbox" data-mi="${t}" ${A().missing[t]?'checked':''}></td></tr>`}).join('')}</table>`;
     const U=sums('upper'),Lo=sums('lower');let h=`<h4>總寬</h4><table><tr><td></td><td class="v">3-3</td><td class="v">6-6</td></tr><tr><td>上顎</td><td class="v">${f(U['33'])}</td><td class="v">${f(U['66'])}</td></tr><tr><td>下顎</td><td class="v">${f(Lo['33'])}</td><td class="v">${f(Lo['66'])}</td></tr></table>`;
     if(U['33']&&Lo['33'])h+=`<div style="margin-top:4px">Anterior ${(Lo['33']/U['33']*100).toFixed(1)}%　<small>（77.2±1.65）</small></div>`;if(U['66']&&Lo['66'])h+=`<div>Overall ${(Lo['66']/U['66']*100).toFixed(1)}%　<small>（91.3±1.91）</small></div>`;
     sc.insertAdjacentHTML('beforeend',h+arcPanel()+'<div class="tip" style="font-size:12px">缺牙或要用別的數字：勾「缺」，在「手動」填寬度（例如用對側同名牙）。寬度＝游標卡尺兩片面的距離（沿近遠心方向；點偏頰舌、高低都不影響）。</div>');arcBind(sc);
     sc.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{ST.arch=b.dataset.a;await setMode('bolton')});
-    sc.querySelector('#btAI').onclick=async()=>{await ai(true);refresh()};sc.querySelector('#btPrev').onclick=()=>{cur=(cur+L.length-1)%L.length;refresh()};sc.querySelector('#btNext').onclick=()=>{cur=(cur+1)%L.length;refresh()};
-    sc.querySelector('[data-focus]').onclick=()=>setFocus(!focusOn);
+    sc.querySelector('#btAI').onclick=async()=>{await ai(true);refresh()};sc.querySelector('#btPrev').onclick=()=>step(-1);sc.querySelector('#btNext').onclick=()=>step(1);
+    sc.querySelector('[data-overview]').onclick=()=>overview(cur>=0);
+    sc.querySelector('[data-mdall]').onclick=()=>setShowAll(!showAll);
+    sc.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>selectTooth(+b.dataset.pick));
     showHeight();
     sc.querySelector('#btDel').onclick=delCur;sc.querySelector('#btUndo').onclick=undo;
     sc.querySelector('#btClr').onclick=()=>{if(!confirm('清除'+NAME[ST.arch]+'全部的點，自己從頭點？（可以按「復原」回來）'))return;snap();A().pts={};A().manualOnly=true;cur=0;save();refresh()};
@@ -481,15 +650,20 @@ function panel(){const sc=M.querySelector('#btSc'),L=PTS(),k=L[cur],f=x=>x==null
     <div style="margin-top:10px">左側 Curve of Spee　<span class="big">${COS&&COS.left!=null?COS.left.toFixed(1):'–'}</span> mm</div>
     <div>右側 Curve of Spee　<span class="big">${COS&&COS.right!=null?COS.right.toFixed(1):'–'}</span> mm</div>
     <div class="tip" style="font-size:12px">拖曳 46、36、前牙的點，平面會跟著重算，最深點也會自動重找；最深點也可以自己拖（拖過就固定）。負值＝牙尖在平面上面（平坦或反向）。<br>Curve of Spee 會用到 Bolton 的牙位（知道哪顆是 33–35），Bolton 點要先大致正確。</div>`;
-  sc.querySelector('#btCosAI').onclick=()=>{snap();ST.cos.fix={};save();recos();refresh()};sc.querySelector('#btPrev').onclick=()=>{cur=(cur+L.length-1)%L.length;refresh()};sc.querySelector('#btNext').onclick=()=>{cur=(cur+1)%L.length;refresh()};
+  sc.querySelector('#btCosAI').onclick=()=>{snap();ST.cos.fix={};save();recos();refresh()};sc.querySelector('#btPrev').onclick=()=>step(-1);sc.querySelector('#btNext').onclick=()=>step(1);
   sc.querySelector('#btUndo').onclick=undo}
 function delCur(){const k=PTS()[cur]&&PTS()[cur][0];if(ST.mode==='ojob'){const O=OJS().step==='plane'?OJS().plane:ST.ojob[ST.ojob.side];if(k&&O[k]){snap();delete O[k];save();refresh()}return}if(ST.mode!=='bolton'||!k||!A().pts[k])return;snap();delete A().pts[k];save();refresh()}
-function labels(){if(!labelBox)return;labelBox.innerHTML='';const r=R3.domElement.getBoundingClientRect();scene.updateMatrixWorld(true);
-  const put=(p,obj,txt,dy)=>{const v=new THREE.Vector3(...p).applyMatrix4(obj.matrixWorld).project(camera);const lx=(v.x+1)/2*r.width,ly=(1-v.y)/2*r.height+(dy||-14);if(INS&&lx>INS.x-20&&lx<INS.x+INS.w+20&&ly>INS.y-30&&ly<INS.y+INS.h)return;   // 輔助視角框裡不放主畫面的標籤
+function labels(){if(!labelBox)return;labelBox.querySelectorAll('.lab').forEach(e=>e.remove());const r=R3.domElement.getBoundingClientRect();scene.updateMatrixWorld(true);
+  const put=(p,obj,txt,dy)=>{const v=new THREE.Vector3(...p).applyMatrix4(obj.matrixWorld).project(camera);const lx=(v.x+1)/2*r.width,ly=(1-v.y)/2*r.height+(dy||-14);if(inInset(lx,ly))return;   // 輔助視角框裡不放主畫面的標籤
     const e=document.createElement('div');e.className='lab';e.textContent=txt;e.style.left=lx+'px';e.style.top=ly+'px';labelBox.appendChild(e)};
   const H=host();
-  if(ST.mode==='bolton'&&H&&CAL){const w=width(ST.arch,CAL.t);if(w!=null&&CAL.top)put(CAL.top,H,`↔ ${w.toFixed(1)} mm`,-8);if(CAL.rot)put(CAL.rot,H,'⟲ 轉（咬合面看）',-14);if(CAL.tilt)put(CAL.tilt,H,'⤡ 傾斜（頰側看）',-14)}
-  if(ST.mode==='bolton'&&H){const P=A().pts;TEETH[ST.arch].forEach(t=>{const m=P[t+'m'],d=P[t+'d'];const p=m&&d?[(m[0]+d[0])/2,(m[1]+d[1])/2,(m[2]+d[2])/2]:(m||d);if(p)put(p,H,t)})}
+  placeBadges(H);
+  sideLetters(H);
+  if(ST.mode==='bolton'&&H&&CAL){const w=width(ST.arch,CAL.t);
+    if(w!=null&&CAL.top)widthLabel(H,`↔ ${w.toFixed(1)} mm`);
+    if(CAL.rot)put(CAL.rot,H,'⟲ 轉（咬合面看）',-14);
+    if(CAL.tilt&&tiltSeen(H))put(CAL.tilt,H,'⤡ 傾斜（頰側看）',-14);
+  }
   if(ST.mode==='bolton'&&H&&A().arc&&A().arc.on){const ar=arcCalc(ST.arch);const T=TEETH[ST.arch];if(ar){put(A().arc.AR,H,T[0]+' 近心',18);put(A().arc.AL,H,T[11]+' 近心',18);put(ar.front3,H,'SA '+ar.SA.toFixed(1)+' mm',-22)}}
   if(ST.mode==='ojob'&&H){const Q=OJS().plane;[['S16','16'],['S26','26'],['SI','11／21']].forEach(([k,t])=>{if(Q[k])put(Q[k],H,t)})}
   if(ST.mode==='cos'&&H&&COS){[['C46','46'],['C36','36'],['CInc','前牙']].forEach(([k,t])=>{if(COS.pts[k])put(COS.pts[k],H,t)});
@@ -507,9 +681,15 @@ function hit(ev,objs){
 const toLocal=(obj,pw)=>{const p=pw.clone().applyMatrix4(new THREE.Matrix4().copy(obj.matrixWorld).invert());return [p.x,p.y,p.z]};
 function setPt(k,p){if(ST.mode==='ojob'){OJS().plane[k]=p;return}if(/^A[RLF]$/.test(k)){A().arc[k]=p;return}if(ST.mode==='cos'){ST.cos.fix[k]=p;recos()}else A().pts[k]=p}
 function place(ev){if(ST.mode==='view'){if(!measOn)return;const h=hit(ev,[VIEW.lower,VIEW.upper]);if(!h)return;const p=toLocal(rig,h.point);if(!measA){measA=p}else{ST.meas.push({a:measA,b:p});measA=null;save()}refresh();return}
-  const H=host();if(!H)return;const h=hit(ev,[H]);if(!h)return;const L=PTS();if(!L[cur])return;snap();const pk=L[cur][0],pp=toLocal(H,h.point);setPt(pk,pp);
+  const H=host();if(!H)return;const h=hit(ev,[H]);if(!h)return;const L=PTS();if(!L[cur])return;snap();const pk=L[cur][0],pp=toLocal(H,h.point),redo=ST.mode==='bolton'&&!!A().pts[pk];setPt(pk,pp);
   if(ST.mode==='bolton'&&ST.link){const q=partner(pk);if(q&&!A().pts[q])A().pts[q]=pp.slice()}                 // 接觸點：相鄰那顆牙的對應點一起放
-  const nx=L.findIndex(([k],i)=>i>cur&&!SP()[k]);cur=nx>=0?nx:Math.min(cur+1,L.length-1);save();refresh()}
+  if(!redo){                                         // 重新調整已經有的點：留在這一點，不跳到下一顆牙
+    const nx=L.findIndex(([k],i)=>i>cur&&!SP()[k]);
+    cur=nx>=0?nx:Math.min(cur+1,L.length-1);
+  }
+  save();
+  refresh();
+}
 function bind(){const el=R3.domElement;let down=null,raf=0,hover=0;
   const hoverCursor=e=>{                             // 滑到可以拖的點上面，游標變成手
     if(hover||ST.mode==='view'||e.target!==el)return;
@@ -519,6 +699,10 @@ function bind(){const el=R3.domElement;let down=null,raf=0,hover=0;
     });
   };
   el.oncontextmenu=e=>e.preventDefault();
+  el.addEventListener('dblclick',e=>{                // 模型外的空白處雙擊＝只看牙位
+    const H=host();
+    if(ST.mode==='bolton'&&H&&cur>=0&&!inIns(e)&&!pick(e)&&!hit(e,[H]))overview(true);
+  });
   el.addEventListener('mousedown',e=>{const H=host();if(H&&e.button===0&&inIns(e)&&curKey()){down={x:e.clientX,y:e.clientY,b:0,k:curKey(),moved:false,inset:true};return}
     const was=curKey(),got=H&&e.button===0?pick(e):null;
     down={x:e.clientX,y:e.clientY,b:e.button,k:got?got.k:null,moved:false};
@@ -571,9 +755,9 @@ function bind(){const el=R3.domElement;let down=null,raf=0,hover=0;
     if(e.code==='Space'){e.preventDefault();if(e.target.blur)e.target.blur();if(!e.repeat){if(ST.mode==='ojob'&&OJS().step==='cut'){if(SM)ojClick(SM)}else if(mouse)place(mouse)}return}
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo()}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delCur()}
     else if((e.key==='['||e.key===']')&&ST.mode==='bolton'){const t=curTooth();if(t){snap();const R=A().rot||(A().rot={});R[t]=(R[t]||0)+(e.key==='['?-2:2);if(!R[t])delete R[t];save();refresh()}}
-    else if(e.key==='ArrowLeft'){const L=PTS();if(L.length){cur=(cur+L.length-1)%L.length;refresh()}}else if(e.key==='ArrowRight'){const L=PTS();if(L.length){cur=(cur+1)%L.length;refresh()}}else if(e.key==='Escape')M.style.display='none'})}
+    else if(e.key==='ArrowLeft')step(-1);else if(e.key==='ArrowRight')step(1);else if(e.key==='Escape')M.style.display='none'})}
 // ---------- 相鄰牙接觸點：顯示時各往自己牙齒內側偏一點（量測用原位置）；找相鄰牙的對應點 ----------
-function disp(k){const P=A().pts,p=P[k];if(!p)return p;const t=parseInt(k),o=P[t+(k.slice(-1)==='m'?'d':'m')];if(!o)return p;
+function disp(k){const P=A().pts,p=P[k];if(!p||!showAll)return p;const t=parseInt(k),o=P[t+(k.slice(-1)==='m'?'d':'m')];if(!o)return p;
   const near=Object.entries(P).some(([q,x])=>q!==k&&x&&parseInt(q)!==t&&D3(x,p)<0.9);if(!near)return p;                   // 沒有疊在一起 → 顯示在原位置（貼在牙面上）
   const v=[o[0]-p[0],o[1]-p[1],o[2]-p[2]],L=Math.hypot(...v);if(L<.2)return p;const f=Math.min(.4,L*.1)/L;return [p[0]+v[0]*f,p[1]+v[1]*f,p[2]+v[2]*f]}
 function partner(k){const T=TEETH[ST.arch],t=parseInt(k),s=k.slice(-1),i=T.indexOf(t);if(i<0)return null;
