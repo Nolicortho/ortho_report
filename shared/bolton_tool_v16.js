@@ -1,3 +1,4 @@
+/* 2026-12-24（檔名不變）：Bolton 聚焦模式、加大的隱形點擊範圍、優先抓目前這顆牙、近遠心點高低差警示。只改畫面和操作，量測公式和存檔格式沒有動。 */
 /* v16：模型檢視的角度按鈕、看哪一顎都移到右邊面板（拿掉上顎透明度）；加上 TPA、Nance、MSE、LHA（model_show_v2.js）。 */
 /* v15：模型檢視可以只看上顎、只看下顎；加上畫筆和裝置圖示（model_show_v1.js）。 */
 /* v14：卡尺可以「傾斜」（紫色把手，頰側／正面看時拖）：沿牙齒長軸量近遠心寬度。
@@ -43,9 +44,17 @@ function caliper(t,H){const X=MESH[ST.arch],P=A().pts;if(!t||!X)return;const m=P
     const eg=new THREE.BufferGeometry().setFromPoints([...cs,cs[0]].map(p=>new THREE.Vector3(...p)));const el=new THREE.Line(eg,new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.9}));el.renderOrder=9;extra.add(el);
     return {top:C.fromC(F,at([1,c],[s_,ax3],[h+HH*.75,v])),h}};
   const a=m&&quad(C.toC(F,m),0xf87171),b=d&&quad(C.toC(F,d),0x60a5fa);
-  if(a&&b){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a.top),new THREE.Vector3(...b.top)]);const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xfacc15,depthTest:false}));l.renderOrder=12;extra.add(l);CAL={t,top:[0,1,2].map(k=>(a.top[k]+b.top[k])/2)}}
+  if(a&&b){
+    topLine(a.top,b.top,heightLevel(heightGap(t)));
+    CAL={t,top:[0,1,2].map(k=>(a.top[k]+b.top[k])/2)};
+  }
   const hTop=Math.max(a?a.h:0,b?b.h:0)+HH+1.5;
-  const handle=(p,col,k,from)=>{const hs=new THREE.Mesh(new THREE.SphereGeometry(.55,14,10),new THREE.MeshBasicMaterial({color:col,depthTest:false}));hs.renderOrder=13;hs.position.set(...p);hs.userData.k=k;H.add(hs);markers[k]=hs;
+  const handle=(p,col,k,from)=>{
+    const hs=new THREE.Mesh(ball(.55),new THREE.MeshBasicMaterial({color:col,depthTest:false}));
+    hs.renderOrder=13;
+    hs.position.set(...p);
+    H.add(hs);
+    addHit(hs,k,HIT_R.handle,.55);
     const lg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...from),new THREE.Vector3(...p)]);const ll=new THREE.Line(lg,new THREE.LineDashedMaterial({color:col,dashSize:.6,gapSize:.4,depthTest:false}));ll.computeLineDistances();ll.renderOrder=12;extra.add(ll)};
   // 橘色把手（頰側那一端）：繞垂直軸轉；紫色把手（卡尺頂端）：沿頰舌軸傾斜
   const out=(nrm[0]*c[0]+nrm[1]*c[1])>0?1:-1,mid=C.fromC(F,at([1,c],[HH*.5,v])),hp=C.fromC(F,at([1,c],[out*(HW+1.2),nrm],[HH*.5,v])),tp=C.fromC(F,at([1,c],[hTop,v]));
@@ -70,6 +79,162 @@ function rotDrag(e){const H=host(),t=curTooth(),X=MESH[ST.arch];if(!H||!t||!X)re
   let ang=Math.round(Math.atan2(b[0]*ax[1]-b[1]*ax[0],b[0]*ax[0]+b[1]*ax[1])*180/Math.PI*2)/2;ang=Math.max(-60,Math.min(60,ang));
   if(ang)R[t]=ang;else delete R[t];NOPANEL=true;refresh();NOPANEL=false;const el=M.querySelector('#btRotV');if(el)el.textContent=ang?(ang>0?'+':'')+ang+'°':'沿牙弓'}
 let CAL=null;
+// ---------- 聚焦模式、隱形點擊範圍、高低差警示（只影響畫面和操作，不影響量測）----------
+// 單位都是 mm
+const FOCUS={cur:.43,mate:.34,other:.2,curGhost:.6,mateGhost:.5,otherOpacity:.3,lineOpacity:.22};   // 目前的點、同一顆牙的另一點、其他牙
+const HIT_R={tooth:.9,handle:.95,arc:.6,other:.45};                                      // 滑鼠抓得到的半徑（看不見）
+const DZ={warn:1.2,bad:2};                                                               // 近、遠心點高低差的門檻
+const DZ_LINE={ok:0xfacc15,warn:0xfb923c,bad:0xff6b6b};
+const DZ_TEXT={ok:'#a89f8f',warn:'#fb923c',bad:'#f87171'};
+const FOCUS_KEY='btFocus';                                                               // 只存在瀏覽器，不存進病例
+let focusOn=true;
+try{
+  focusOn=localStorage.getItem(FOCUS_KEY)!=='0';
+}catch(e){}
+function setFocus(on){
+  focusOn=on;
+  try{
+    localStorage.setItem(FOCUS_KEY,on?'1':'0');
+  }catch(e){}
+  refresh();
+}
+const BALLS={};
+function ball(r){                                    // 同樣大小的球共用一份，拖曳時一直重畫也不會佔記憶體
+  if(!BALLS[r])BALLS[r]=new THREE.SphereGeometry(r,14,10);
+  return BALLS[r];
+}
+function dropExtra(){
+  while(extra.children.length){
+    const o=extra.children[0];
+    extra.remove(o);
+    if(o.geometry)o.geometry.dispose();
+  }
+}
+let hitTargets=[];
+function addHit(marker,k,r,seen){                    // 在看得到的小點外面加一顆看不見的大球，滑鼠點到大球就算抓到；seen＝看得到的半徑
+  const h=new THREE.Mesh(ball(r),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,depthTest:false}));
+  h.userData.k=k;
+  h.userData.seen=seen;
+  marker.userData.k=k;
+  marker.add(h);
+  markers[k]=marker;
+  hitTargets.push(h);
+}
+function addRing(marker,geo){                        // 目前這一點外面的白圈（外緣加一圈細黑邊，在淺色模型上也看得到），永遠正對鏡頭
+  const size=geo.parameters.radius;
+  [[1.16,1.42,0xffffff,1],[1.42,1.54,0x111827,.7]].forEach(([r1,r2,color,opacity])=>{
+    const ring=new THREE.Mesh(new THREE.RingGeometry(r1,r2,36),new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthTest:false,depthWrite:false}));
+    ring.scale.setScalar(size);
+    ring.renderOrder=12;
+    ring.onBeforeRender=function(gl,sc,cam){
+      const p=new THREE.Vector3().setFromMatrixPosition(this.matrixWorld);
+      this.matrixWorld.compose(p,cam.quaternion,this.scale);
+    };
+    marker.add(ring);
+  });
+}
+function addPoint(H,k,pos,isCur){                    // 畫一個可以拖的點
+  const bolton=ST.mode==='bolton',focus=bolton&&focusOn,mine=bolton&&parseInt(k)===curTooth();
+  const side=k.slice(-1)==='m'?0xf87171:0x60a5fa;                          // 近心紅、遠心藍
+  const base=ST.mode==='cos'?.4:.3;
+  let r=isCur?base*1.5:base,color=isCur?0xfacc15:bolton?side:0xff3b3b,ghost=.28,solid=true;
+  if(focus){
+    r=isCur?FOCUS.cur:mine?FOCUS.mate:FOCUS.other;
+    ghost=isCur?FOCUS.curGhost:FOCUS.mateGhost;
+    if(!mine){
+      color=0x94a3b8;
+      ghost=FOCUS.otherOpacity;
+      solid=false;
+    }
+  }
+  const geo=ball(r);
+  const s=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,depthTest:false,transparent:true,opacity:ghost}));   // 淡的：被擋住時看到這個
+  s.renderOrder=10;
+  s.position.set(...pos);
+  if(solid){
+    const front=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color}));  // 實心：點在看得到的面上才看得到
+    front.renderOrder=11;
+    s.add(front);
+  }
+  if(focus&&isCur)addRing(s,geo);
+  H.add(s);
+  addHit(s,k,Math.max(r,isCur||mine?HIT_R.tooth:HIT_R.other),r);
+}
+function heightGap(t){                               // 近心、遠心點的高低差：垂直咬合平面的方向，mm
+  const X=MESH[ST.arch],P=A().pts,m=t&&P[t+'m'],d=t&&P[t+'d'];
+  if(!X||!X.F||!m||!d)return null;
+  const mc=C.toC(X.F,m),dc=C.toC(X.F,d);
+  return Math.abs(mc[2]-dc[2]);
+}
+const heightLevel=dz=>dz==null||dz<DZ.warn?'ok':dz<DZ.bad?'warn':'bad';
+function showHeight(){                               // 右邊面板的文字；拖曳時只改這一行，不重畫整個面板
+  const el=M.querySelector('#btDz');
+  if(!el)return;
+  const dz=heightGap(curTooth()),level=heightLevel(dz);
+  const tail={ok:'',warn:'（建議轉頰側檢查）',bad:'（兩點不在同一高度）'}[level];
+  el.textContent=dz==null?'':(level==='ok'?'':'⚠ ')+'高低差 '+dz.toFixed(1)+' mm'+tail;
+  el.style.color=DZ_TEXT[level];
+  el.style.fontWeight=level==='ok'?'400':'700';
+}
+function topLine(p,q,level){                         // 卡尺頂端連線：正常＝黃細線；偏高＝橘色粗線；太高＝珊瑚紅、更粗的虛線
+  const a=new THREE.Vector3(...p),b=new THREE.Vector3(...q);
+  if(level==='ok'){
+    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:DZ_LINE.ok,depthTest:false}));
+    line.renderOrder=12;
+    extra.add(line);
+    return;
+  }
+  const len=a.distanceTo(b),dir=b.clone().sub(a).normalize();
+  const turn=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+  const parts=level==='bad'?Math.max(3,Math.round(len/1.2)):1;             // 虛線分成幾段
+  const step=len/parts,fill=level==='bad'?.68:1;
+  const geo=new THREE.CylinderGeometry(level==='bad'?.16:.08,level==='bad'?.16:.08,step*fill,8);
+  for(let i=0;i<parts;i++){
+    const bar=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:DZ_LINE[level],depthTest:false}));
+    bar.position.copy(a).addScaledVector(dir,step*(i+.5));
+    bar.quaternion.copy(turn);
+    bar.renderOrder=12;
+    extra.add(bar);
+  }
+}
+// 滑鼠點到哪一個點：①先看目前這顆牙的兩個點和把手，點中就一定是它；②都沒點中才看其他牙（按住 Shift＝不換牙）
+const FAR=12;                                        // 比滑鼠下的模型表面深超過 12 mm＝在牙弓對側，不算點中
+function pick(ev){
+  const H=host();
+  if(!H)return null;
+  aim(ev);
+  const center=new THREE.Vector3(),t=ST.mode==='bolton'?curTooth():null;
+  const found=raycaster.intersectObjects(hitTargets,false).map(h=>{
+    h.object.getWorldPosition(center);
+    const {k,seen}=h.object.userData;
+    return {k,seen,depth:h.distance,off:raycaster.ray.distanceToPoint(center)};
+  });
+  const closest=list=>list.reduce((best,x)=>!best||x.off<best.off?x:best,null);
+  const isArc=x=>/^A[RLF]$/.test(x.k);                                     // 綠色牙弓線的把手
+  const isMine=x=>x.k==='ROT'||x.k==='TILT'||!!t&&parseInt(x.k)===t;
+  let mine=found.filter(isMine);
+  if(mine.length){
+    const wall=raycaster.intersectObject(H,false)[0];
+    if(wall)mine=mine.filter(x=>x.depth-wall.distance<FAR);
+  }
+  if(mine.length)return closest([...mine,...found.filter(isArc)]);
+  const noSwitch=ST.mode==='bolton'&&ev.shiftKey;
+  const others=found.filter(x=>!isMine(x)&&(isArc(x)||!noSwitch));
+  if(!others.length)return null;
+  const front=Math.min(...others.map(x=>x.depth));
+  return closest(others.filter(x=>isArc(x)||x.depth<front+3));             // 前後重疊時取靠近鏡頭的那一群
+}
+function grabOffset(ev,k){                           // 沒有剛好點在中心時，記下差多少，拖的時候點才不會先跳一下
+  const mk=markers[k],p=SP()[k],H=host(),v=new THREE.Vector3();
+  if(p)v.set(...p).applyMatrix4(H.matrixWorld);
+  else mk.getWorldPosition(v);
+  v.project(camera);
+  const r=R3.domElement.getBoundingClientRect();
+  return [r.left+(v.x+1)/2*r.width-ev.clientX,r.top+(1-v.y)/2*r.height-ev.clientY];
+}
+function setCursor(c){
+  if(R3&&R3.domElement.style.cursor!==c)R3.domElement.style.cursor=c;
+}
 // ---------- 卡尺方向：在咬合平面上、沿牙弓（模型擬合的牙弓曲線切線）；可以每顆牙自己轉幾度（扭轉的牙）----------
 function midC(arch,t){const P=ST[arch].pts,m=P[t+'m'],d=P[t+'d'],X=MESH[arch];if(!m||!d||!X)return null;const a=C.toC(X.F,m),b=C.toC(X.F,d);return [(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]}
 function axisOf(arch,t){const X=MESH[arch];if(!X)return null;const T=TEETH[arch],i=T.indexOf(t);if(i<0)return null;
@@ -157,7 +322,14 @@ async function loadRaw(arch){if(MESH[arch])return MESH[arch];const key=(typeof W
   const mesh=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0xe9e1d3,specular:0x333333,shininess:30,side:THREE.DoubleSide}));mesh.matrixAutoUpdate=false;mesh.matrix.copy(frameMatrix(F));
   msg.textContent='';MESH[arch]={pos,F,mesh,rel,g};return MESH[arch]}
 function frameMatrix(F){const B=new THREE.Matrix4().makeBasis(new THREE.Vector3(...F.x),new THREE.Vector3(...F.y),new THREE.Vector3(...F.z)).transpose();return B.multiply(new THREE.Matrix4().makeTranslation(-F.c[0],-F.c[1],-F.c[2]))}
-function clearRig(){Object.values(markers).forEach(o=>o.parent&&o.parent.remove(o));while(extra.children.length)extra.remove(extra.children[0]);while(rig.children.length)rig.remove(rig.children[0]);markers={}}
+function clearRig(){
+  Object.values(markers).forEach(o=>o.parent&&o.parent.remove(o));
+  dropExtra();
+  while(rig.children.length)rig.remove(rig.children[0]);
+  markers={};
+  hitTargets=[];
+  setCursor('');
+}
 // ---------- 模式 ----------
 async function setMode(m){ST.mode=m;save();M.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));clearRig();cur=0;measA=null;measOn=false;
   const vb=M.querySelector('#btViews'),secOn=m==='ojob';M.querySelector('#btSec').style.display=secOn?'block':'none';labelBox.style.display=secOn?'none':'';
@@ -207,18 +379,38 @@ function flipLR(){snap();const P=A().pts,N={};const pair=t=>({1:2,2:1,3:4,4:3}[M
 // ---------- 畫點、面板 ----------
 function host(){if(ST.mode==='ojob')return OJS().step==='plane'&&MESH.upper?MESH.upper.mesh:null;return ST.mode==='view'?null:MESH[ST.arch]&&MESH[ST.arch].mesh}
 function refresh(){if(!M)return;CAL=null;const P=SP(),L=PTS();if(cur>=L.length)cur=0;
-  Object.values(markers).forEach(o=>o.parent&&o.parent.remove(o));markers={};while(extra.children.length)extra.remove(extra.children[0]);
-  const V=(p)=>new THREE.Vector3(...p),line=(a,b,col,dash)=>{const g=new THREE.BufferGeometry().setFromPoints([V(a),V(b)]);const l=new THREE.Line(g,dash?new THREE.LineDashedMaterial({color:col,dashSize:.6,gapSize:.4,depthTest:false}):new THREE.LineBasicMaterial({color:col,depthTest:false}));if(dash)l.computeLineDistances();l.renderOrder=9;extra.add(l)};
+  Object.values(markers).forEach(o=>o.parent&&o.parent.remove(o));
+  markers={};
+  hitTargets=[];
+  dropExtra();
+  const V=(p)=>new THREE.Vector3(...p),line=(a,b,col,dash,opacity)=>{
+    const g=new THREE.BufferGeometry().setFromPoints([V(a),V(b)]);
+    const look={color:col,depthTest:false};
+    if(opacity)Object.assign(look,{transparent:true,opacity});
+    const l=new THREE.Line(g,dash?new THREE.LineDashedMaterial({...look,dashSize:.6,gapSize:.4}):new THREE.LineBasicMaterial(look));
+    if(dash)l.computeLineDistances();
+    l.renderOrder=9;
+    extra.add(l);
+  };
   const H=host();
-  if(H){const r=ST.mode==='cos'?.4:.3;Object.entries(P).forEach(([k,p])=>{if(!p)return;const on=L[cur]&&L[cur][0]===k;
-      const col=on?0xfacc15:ST.mode!=='bolton'?0xff3b3b:k.slice(-1)==='m'?0xf87171:0x60a5fa;                // 近心紅、遠心藍
-      const geo=new THREE.SphereGeometry(on?r*1.5:r,14,10),s=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,depthTest:false,transparent:true,opacity:.28}));   // 淡的：被擋住時看到這個
-      const solid=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col}));solid.renderOrder=11;s.add(solid);                            // 實心：點在看得到的面上才看得到
-      s.renderOrder=10;s.position.set(...(ST.mode==='bolton'?disp(k):p));s.userData.k=k;H.add(s);markers[k]=s});
-    if(ST.mode==='bolton')TEETH[ST.arch].forEach(t=>{const m=P[t+'m'],d=P[t+'d'];if(m&&d&&!(ST.caliper!==false&&t===curTooth()))line(disp(t+'m'),disp(t+'d'),0x94a3b8)});
+  if(H){
+    Object.entries(P).forEach(([k,p])=>{
+      if(p)addPoint(H,k,ST.mode==='bolton'?disp(k):p,!!L[cur]&&L[cur][0]===k);
+    });
+    if(ST.mode==='bolton')TEETH[ST.arch].forEach(t=>{
+      const mine=t===curTooth();
+      if(!P[t+'m']||!P[t+'d']||(mine&&ST.caliper!==false))return;
+      line(disp(t+'m'),disp(t+'d'),0x94a3b8,false,focusOn&&!mine?FOCUS.lineOpacity:0);
+    });
     if(ST.mode==='bolton'&&ST.caliper!==false)caliper(curTooth(),H);
     if(ST.mode==='bolton'&&A().arc&&A().arc.on){const ar=arcCalc(ST.arch);if(ar){for(let i=1;i<ar.pts3.length;i++)line(ar.pts3[i-1],ar.pts3[i],0x4ade80);
-      ['AR','AL','AF'].forEach(k=>{const p=k==='AF'?ar.front3:A().arc[k];if(!p)return;const s=new THREE.Mesh(new THREE.SphereGeometry(.45,12,8),new THREE.MeshBasicMaterial({color:0x4ade80,depthTest:false}));s.renderOrder=11;s.position.set(...p);s.userData.k=k;H.add(s);markers[k]=s})}}
+      ['AR','AL','AF'].forEach(k=>{const p=k==='AF'?ar.front3:A().arc[k];if(!p)return;
+        const s=new THREE.Mesh(ball(.45),new THREE.MeshBasicMaterial({color:0x4ade80,depthTest:false}));
+        s.renderOrder=11;
+        s.position.set(...p);
+        H.add(s);
+        addHit(s,k,HIT_R.arc,.45);
+      })}}
     if(ST.mode==='cos'&&COS&&COS.n){const X=MESH.lower,F=X.F,c=k=>COS.pts[k];
       // 平面：三點的三角形（半透明）＋往外延伸
       const a=c('C46'),b=c('C36'),e=c('CInc');if(a&&b&&e){const A0=C.toC(F,a),B0=C.toC(F,b),E0=C.toC(F,e),n=COS.n,ctr=[0,1,2].map(i=>(A0[i]+B0[i]+E0[i])/3);
@@ -252,7 +444,7 @@ function panel(){const sc=M.querySelector('#btSc'),L=PTS(),k=L[cur],f=x=>x==null
     sc.querySelector('#btMeas').onclick=()=>{measOn=!measOn;measA=null;refresh()};sc.querySelector('#btMeasC').onclick=()=>{ST.meas=[];measA=null;save();refresh()};return}
   if(ST.mode==='bolton'){
     sc.innerHTML=`<div style="display:flex;gap:4px"><button data-a="upper" style="flex:1" class="${ST.arch==='upper'?'on':''}">上顎</button><button data-a="lower" style="flex:1" class="${ST.arch==='lower'?'on':''}">下顎</button></div>
-     <div class="tip"><b>${NAME[ST.arch]}</b>　下一點：<b style="color:#facc15">${k?k[1]:'—'}</b><br><small>${MESH[ST.arch]?MESH[ST.arch].rel:''}</small>
+     <div class="tip"><button data-focus class="${focusOn?'on':''}" style="float:right;padding:3px 10px" title="開：只突顯目前這顆牙，其他牙變成灰色小點。關：全部的點都用紅、藍色。按住 Shift 點＝不會換到別顆牙">聚焦</button><b>${NAME[ST.arch]}</b>　下一點：<b style="color:#facc15">${k?k[1]:'—'}</b><br><small>${MESH[ST.arch]?MESH[ST.arch].rel:''}</small><div id="btDz"></div>
        ${curTooth()&&ST.caliper!==false?`<div style="margin-top:6px;padding-top:6px;border-top:1px solid #374151">${curTooth()} 的卡尺方向 <b id="btRotV" style="color:#fde68a">${((A().rot||{})[curTooth()]||0)?((A().rot||{})[curTooth()]>0?'+':'')+(A().rot||{})[curTooth()]+'°':'沿牙弓'}</b>
          <button data-rot="-2" title="快捷鍵 [">⟲ 2°</button> <button data-rot="2" title="快捷鍵 ]">⟳ 2°</button> <button data-rot="0">回到沿牙弓</button>
          <br>傾斜（沿牙齒長軸） <b id="btTiltV" style="color:#c4b5fd">${((A().tilt||{})[curTooth()]||0)?((A().tilt||{})[curTooth()]>0?'+':'')+(A().tilt||{})[curTooth()]+'°':'0°'}</b> <button data-tilt="-2">◁ 2°</button> <button data-tilt="2">▷ 2°</button> <button data-tilt="0">歸零</button>
@@ -271,6 +463,8 @@ function panel(){const sc=M.querySelector('#btSc'),L=PTS(),k=L[cur],f=x=>x==null
     sc.insertAdjacentHTML('beforeend',h+arcPanel()+'<div class="tip" style="font-size:12px">缺牙或要用別的數字：勾「缺」，在「手動」填寬度（例如用對側同名牙）。寬度＝游標卡尺兩片面的距離（沿近遠心方向；點偏頰舌、高低都不影響）。</div>');arcBind(sc);
     sc.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{ST.arch=b.dataset.a;await setMode('bolton')});
     sc.querySelector('#btAI').onclick=async()=>{await ai(true);refresh()};sc.querySelector('#btPrev').onclick=()=>{cur=(cur+L.length-1)%L.length;refresh()};sc.querySelector('#btNext').onclick=()=>{cur=(cur+1)%L.length;refresh()};
+    sc.querySelector('[data-focus]').onclick=()=>setFocus(!focusOn);
+    showHeight();
     sc.querySelector('#btDel').onclick=delCur;sc.querySelector('#btUndo').onclick=undo;
     sc.querySelector('#btClr').onclick=()=>{if(!confirm('清除'+NAME[ST.arch]+'全部的點，自己從頭點？（可以按「復原」回來）'))return;snap();A().pts={};A().manualOnly=true;cur=0;save();refresh()};
     sc.querySelector('#btLink').onchange=e=>{ST.link=e.target.checked;save()};
@@ -303,30 +497,72 @@ function labels(){if(!labelBox)return;labelBox.innerHTML='';const r=R3.domElemen
   if(ST.mode==='view'){ST.meas.forEach(m=>put([(m.a[0]+m.b[0])/2,(m.a[1]+m.b[1])/2,(m.a[2]+m.b[2])/2],rig,D3(m.a,m.b).toFixed(1)+' mm'));
     const Lo=MESH.lower;if(Lo&&Lo.g.boundingSphere){const R=Lo.g.boundingSphere.radius*.6;put([R,0,0],rig,'病人右側 R',0);put([-R,0,0],rig,'病人左側 L',0)}}
   if(ST.mode!=='view'&&H){const P=ST[ST.arch].pts,t6=ST.arch==='upper'?[16,26]:[46,36];[[t6[0],'R'],[t6[1],'L']].forEach(([t,s])=>{const p=P[t+'d'];if(p&&ST.mode==='bolton')put(p,H,s,16)})}}
-function hit(ev,objs){scene.updateMatrixWorld(true);const r=R3.domElement.getBoundingClientRect();let v=new THREE.Vector2(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1),cm=camera;
+function aim(ev){scene.updateMatrixWorld(true);const r=R3.domElement.getBoundingClientRect();let v=new THREE.Vector2(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1),cm=camera;
   if(inIns(ev)){const px=ev.clientX-r.left-INS.x,py=ev.clientY-r.top-INS.y;v=new THREE.Vector2(px/INS.w*2-1,-(py/INS.h)*2+1);cm=cam2}
-  raycaster.setFromCamera(v,cm);return raycaster.intersectObjects(objs.filter(o=>o&&o.visible),false)[0]}
+  raycaster.setFromCamera(v,cm)}
+function hit(ev,objs){
+  aim(ev);
+  return raycaster.intersectObjects(objs.filter(o=>o&&o.visible),false)[0];
+}
 const toLocal=(obj,pw)=>{const p=pw.clone().applyMatrix4(new THREE.Matrix4().copy(obj.matrixWorld).invert());return [p.x,p.y,p.z]};
 function setPt(k,p){if(ST.mode==='ojob'){OJS().plane[k]=p;return}if(/^A[RLF]$/.test(k)){A().arc[k]=p;return}if(ST.mode==='cos'){ST.cos.fix[k]=p;recos()}else A().pts[k]=p}
 function place(ev){if(ST.mode==='view'){if(!measOn)return;const h=hit(ev,[VIEW.lower,VIEW.upper]);if(!h)return;const p=toLocal(rig,h.point);if(!measA){measA=p}else{ST.meas.push({a:measA,b:p});measA=null;save()}refresh();return}
   const H=host();if(!H)return;const h=hit(ev,[H]);if(!h)return;const L=PTS();if(!L[cur])return;snap();const pk=L[cur][0],pp=toLocal(H,h.point);setPt(pk,pp);
   if(ST.mode==='bolton'&&ST.link){const q=partner(pk);if(q&&!A().pts[q])A().pts[q]=pp.slice()}                 // 接觸點：相鄰那顆牙的對應點一起放
   const nx=L.findIndex(([k],i)=>i>cur&&!SP()[k]);cur=nx>=0?nx:Math.min(cur+1,L.length-1);save();refresh()}
-function bind(){const el=R3.domElement;let down=null,raf=0;el.oncontextmenu=e=>e.preventDefault();
+function bind(){const el=R3.domElement;let down=null,raf=0,hover=0;
+  const hoverCursor=e=>{                             // 滑到可以拖的點上面，游標變成手
+    if(hover||ST.mode==='view'||e.target!==el)return;
+    hover=requestAnimationFrame(()=>{
+      hover=0;
+      if(!down&&ST.mode!=='view')setCursor(!inIns(e)&&pick(e)?'grab':'');
+    });
+  };
+  el.oncontextmenu=e=>e.preventDefault();
   el.addEventListener('mousedown',e=>{const H=host();if(H&&e.button===0&&inIns(e)&&curKey()){down={x:e.clientX,y:e.clientY,b:0,k:curKey(),moved:false,inset:true};return}
-    const h=H&&e.button===0&&hit(e,Object.values(markers));down={x:e.clientX,y:e.clientY,b:e.button,k:h?h.object.userData.k:null,moved:false};
-    if(down.k){down.alt=e.altKey;const ix=PTS().findIndex(([k])=>k===down.k);if(ix>=0){cur=ix;refresh()}}});
-  window.addEventListener('mousemove',e=>{mouse=e;if(!down||!M||M.style.display==='none')return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(!down.moved&&Math.hypot(dx,dy)>3){down.moved=true;if(down.k){snap();
+    const was=curKey(),got=H&&e.button===0?pick(e):null;
+    down={x:e.clientX,y:e.clientY,b:e.button,k:got?got.k:null,moved:false};
+    if(!got)return;
+    down.alt=e.altKey;
+    down.off=grabOffset(e,got.k);
+    down.place=got.k===was&&got.off>got.seen;       // 點在目前這一點旁邊、沒有拖＝和以前一樣把點放到那裡
+    setCursor('grabbing');
+    const ix=PTS().findIndex(([k])=>k===got.k);
+    if(ix>=0){
+      cur=ix;
+      refresh();
+    }
+  });
+  window.addEventListener('mousemove',e=>{mouse=e;if(!M||M.style.display==='none')return;if(!down){hoverCursor(e);return}
+    const dx=e.clientX-down.x,dy=e.clientY-down.y;if(!down.moved&&Math.hypot(dx,dy)>3){down.moved=true;if(down.k){snap();
       if(ST.mode==='bolton'&&ST.link&&!down.alt&&!/^A/.test(down.k)){const q=partner(down.k),a=A().pts[down.k],b=q&&A().pts[q];if(b&&a&&D3(a,b)<0.8)down.link=q}}}
-    if(!down.moved)return;if(down.k==='ROT'||down.k==='TILT'){if(raf)return;const k_=down.k;raf=requestAnimationFrame(()=>{raf=0;k_==='ROT'?rotDrag(e):tiltDrag(e)});return}
-    if(down.k){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const H=host();const h=H&&hit(e,[H]);if(h){const p=toLocal(H,h.point);setPt(down.k,p);if(down.link)A().pts[down.link]=p.slice();
-        if(ST.mode!=='bolton'||/^A/.test(down.k))refresh();else{[down.k,down.link].forEach(k=>{if(k&&markers[k])markers[k].position.set(...disp(k))});
-          [down.k,down.link].forEach(k=>{if(k&&markers[parseInt(k)+(k.slice(-1)==='m'?'d':'m')])markers[parseInt(k)+(k.slice(-1)==='m'?'d':'m')].position.set(...disp(parseInt(k)+(k.slice(-1)==='m'?'d':'m')))});draw()}}});return}
+    if(!down.moved)return;
+    if(down.k){
+      if(raf)return;
+      const {k,link,off}=down,at=off?{clientX:e.clientX+off[0],clientY:e.clientY+off[1]}:e;
+      raf=requestAnimationFrame(()=>{
+        raf=0;
+        if(!down)return;                             // 已經放開滑鼠
+        if(k==='ROT')return rotDrag(at);
+        if(k==='TILT')return tiltDrag(at);
+        const H=host(),h=H&&hit(at,[H]);
+        if(!h)return;
+        const p=toLocal(H,h.point);
+        setPt(k,p);
+        if(link)A().pts[link]=p.slice();
+        if(ST.mode!=='bolton'||/^A/.test(k))return refresh();
+        NOPANEL=true;                                // 卡尺、頂線顏色、高低差跟著動；面板其他數字放開滑鼠才更新
+        refresh();
+        NOPANEL=false;
+        showHeight();
+      });
+      return;
+    }
     const ppm=R3.domElement.clientHeight/VS;
     if(down.b===2){rig.position.x+=dx/ppm;rig.position.y-=dy/ppm}
     else{const q1=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),dx*.008),q2=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),dy*.008);rig.quaternion.premultiply(q1).premultiply(q2)}
     down.x=e.clientX;down.y=e.clientY;draw()});
-  window.addEventListener('mouseup',e=>{if(!down)return;const d=down;down=null;if(d.k){if(d.inset&&!d.moved){const H=host(),h=H&&hit(e,[H]);if(h){snap();setPt(d.k,toLocal(H,h.point))}}save();refresh();return}if(ST.mode==='ojob'&&OJS().step==='cut')return;if(!d.moved&&d.b===0&&e.target===el)place(e)});
+  window.addEventListener('mouseup',e=>{if(!down)return;const d=down;down=null;if(d.k){setCursor('');if(d.place&&!d.moved)return place(e);if(d.inset&&!d.moved){const H=host(),h=H&&hit(e,[H]);if(h){snap();setPt(d.k,toLocal(H,h.point))}}save();refresh();return}if(ST.mode==='ojob'&&OJS().step==='cut')return;if(!d.moved&&d.b===0&&e.target===el)place(e)});
   el.addEventListener('wheel',e=>{e.preventDefault();const r=el.getBoundingClientRect(),ppm=r.height/VS,mx=e.clientX-r.left-r.width/2,my=e.clientY-r.top-r.height/2;
     const f=Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.002),nv=Math.max(5,Math.min(250,VS*f));                       // 以滑鼠位置為中心縮放
     rig.position.x=mx*nv/r.height-(mx*VS/r.height-rig.position.x);rig.position.y=-my*nv/r.height-(-my*VS/r.height-rig.position.y);VS=nv;cam();draw()},{passive:false});

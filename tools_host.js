@@ -25,6 +25,7 @@
   const bolton = D.bolton && clone(D.bolton);
   if (bolton) Object.assign(bolton, { caliper: false, inset: false, mode: 'view' });   // 卡尺、輔助視角是調整點位用的
   if (bolton && bolton.ojob) bolton.ojob.step = 'cut';                                  // OJ／OB 直接看切面結果
+  mem.set('btFocus', '0');                                                              // 聚焦模式也是調整點位用的：結果每顆牙都一樣清楚
   Object.entries({ face: D.face, sim: D.sim, bolton, vto: D.vto }).forEach(([k, v]) => { if (v) mem.set('report::' + k, JSON.stringify(v)); });
   // 外觀分析的旋轉角度：補檔後還在，打包時也會一起放進去；點位不會改
   const keepRot = face => ['front', 'smile', 'side'].forEach(v => {
