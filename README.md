@@ -60,7 +60,7 @@ ortho_suite 的「⑥ 一鍵匯出」也可以直接匯出 `.nolic`，口掃會�
 - 暫存用 `localStorage`，名稱是 `LS_KEY + '::vto'`。
 - 要跟病例一起存，就像 `sim_tool` 一樣包住 `collectState`、`loadCase`，資料放在 `vto`。
 
-模型檢視的畫筆、裝置圖示在 `model_show_v4.js`（只畫在畫面上，不會存檔）。畫圖工具就是共用畫筆 `draw_overlay.js`，畫完換成貼在模型上的立體線條。要加新的裝置圖示，在這個檔案的 `PARTS` 加一項、把代號放進 `GROUPS`（圖示列的分組和順序），再把名稱的英文加進 `tools_i18n.js`。TPA、Nance、MSE、LHA 這類橫跨左右的裝置在 `SPANS`，會照模型的形狀自動裝到大臼齒上。
+模型檢視的畫筆、裝置圖示在 `model_show_v4.js`（只畫在畫面上，不會存檔）。畫圖工具就是共用畫筆 `draw_overlay.js`，畫完換成貼在模型上的立體線條。要加新的裝置圖示，在這個檔案的 `PARTS` 加一項、把代號放進 `GROUPS`（圖示列的分組和順序），再把名稱的英文加進 `tools_i18n.js`。TPA、Nance、MSE、LHA 這類橫跨左右的裝置在 `SPANS`，會照模型的形狀自動裝到大臼齒上。半透明牙齒（示範牙齒要移到哪裡）在 `TEETH`，拖曳時沿著畫面移動，不貼著牙面。
 
 VTO 的治療計畫存在 `vto.plans`：在這裡新增的計畫，關閉病例就會消失；先按 Pack 打包就會一起存進 `.nolic`。
 

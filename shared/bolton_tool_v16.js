@@ -1,4 +1,5 @@
 /* 2026-12-24（檔名不變）：Bolton 先點牙位徽章、再調那顆牙的 M／D 點；加大的隱形點擊範圍；近遠心點高低差警示。只改畫面和操作，量測公式和存檔格式沒有動。 */
+/* 2026-12-25（檔名不變）：修正點位飛到顎蓋、空間深處：射線只取看得到的外表面，拖曳和重點時不會跳到很深的地方（hitAll、hitNear）。 */
 /* v16：模型檢視的角度按鈕、看哪一顎都移到右邊面板（拿掉上顎透明度）；加上 TPA、Nance、MSE、LHA（model_show_v2.js）。 */
 /* v15：模型檢視可以只看上顎、只看下顎；加上畫筆和裝置圖示（model_show_v1.js）。 */
 /* v14：卡尺可以「傾斜」（紫色把手，頰側／正面看時拖）：沿牙齒長軸量近遠心寬度。
@@ -82,9 +83,9 @@ let CAL=null;
 // ---------- 先選牙位再調點、隱形點擊範圍、高低差警示（只影響畫面和操作，不影響量測）----------
 // 單位都是 mm
 const LOOK={
-  cur:{r:.42,ghost:.6},                              // 正在調整的點；ghost＝被牙齒擋住時的透明度
-  mate:{r:.38,ghost:.45},                            // 同一顆牙的另一點
-  other:{r:.3,ghost:.45},                            // 其他牙（只有「顯示全部 MD 點」時才畫）
+  cur:{r:.42,ghost:.24},                             // 正在調整的點；ghost＝被牙齒擋住時的透明度
+  mate:{r:.38,ghost:.18},                            // 同一顆牙的另一點
+  other:{r:.3,ghost:.15},                            // 其他牙（只有「顯示全部 MD 點」時才畫）
 };
 const HIT_R={tooth:.9,handle:.95,arc:.6,other:.45};                                      // 滑鼠抓得到的半徑（看不見）
 const DZ={warn:1.2,bad:2};                                                               // 近、遠心點高低差的門檻
@@ -150,18 +151,25 @@ function addHit(marker,k,r,seen){                    // 在看得到的小點外
   markers[k]=marker;
   hitTargets.push(h);
 }
+const RING_LIFT=1;                                   // 白圈往鏡頭方向移 1 mm，才不會被點自己所在的牙面切掉一半
 function addRing(marker,geo){                        // 目前這一點外面的白圈（外緣加一圈細黑邊，在淺色模型上也看得到），永遠正對鏡頭
   const size=geo.parameters.radius;
-  [[1.16,1.42,0xffffff,1],[1.42,1.54,0x111827,.7]].forEach(([r1,r2,color,opacity])=>{
-    const ring=new THREE.Mesh(new THREE.RingGeometry(r1,r2,36),new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthTest:false,depthWrite:false}));
+  const add=(r1,r2,color,opacity,depthTest)=>{
+    const look={color,transparent:true,opacity,depthTest,depthWrite:false};
+    const ring=new THREE.Mesh(new THREE.RingGeometry(r1,r2,36),new THREE.MeshBasicMaterial(look));
     ring.scale.setScalar(size);
     ring.renderOrder=12;
     ring.onBeforeRender=function(gl,sc,cam){
       const p=new THREE.Vector3().setFromMatrixPosition(this.matrixWorld);
+      const toCamera=new THREE.Vector3(0,0,1).applyQuaternion(cam.quaternion);
+      p.addScaledVector(toCamera,RING_LIFT);
       this.matrixWorld.compose(p,cam.quaternion,this.scale);
     };
     marker.add(ring);
-  });
+  };
+  add(1.16,1.42,0xffffff,.3,false);                  // 被牙齒擋住時只剩這一圈淡的
+  add(1.16,1.42,0xffffff,1,true);
+  add(1.42,1.54,0x111827,.7,true);
 }
 function addPoint(H,k,pos,isCur){                    // 畫一個可以拖的點
   const bolton=ST.mode==='bolton',mine=bolton&&parseInt(k)===curTooth();
@@ -671,17 +679,83 @@ function labels(){if(!labelBox)return;labelBox.querySelectorAll('.lab').forEach(
   if(ST.mode==='view'){ST.meas.forEach(m=>put([(m.a[0]+m.b[0])/2,(m.a[1]+m.b[1])/2,(m.a[2]+m.b[2])/2],rig,D3(m.a,m.b).toFixed(1)+' mm'));
     const Lo=MESH.lower;if(Lo&&Lo.g.boundingSphere){const R=Lo.g.boundingSphere.radius*.6;put([R,0,0],rig,'病人右側 R',0);put([-R,0,0],rig,'病人左側 L',0)}}
   if(ST.mode!=='view'&&H){const P=ST[ST.arch].pts,t6=ST.arch==='upper'?[16,26]:[46,36];[[t6[0],'R'],[t6[1],'L']].forEach(([t,s])=>{const p=P[t+'d'];if(p&&ST.mode==='bolton')put(p,H,s,16)})}}
-function aim(ev){scene.updateMatrixWorld(true);const r=R3.domElement.getBoundingClientRect();let v=new THREE.Vector2(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1),cm=camera;
-  if(inIns(ev)){const px=ev.clientX-r.left-INS.x,py=ev.clientY-r.top-INS.y;v=new THREE.Vector2(px/INS.w*2-1,-(py/INS.h)*2+1);cm=cam2}
-  raycaster.setFromCamera(v,cm)}
+// 滑鼠位置 → 射線。輔助視角把前面擋住的牙齒切掉了，射線也要從切面（cam2.near）開始，才不會打到看不見的牙壁
+function aim(ev){
+  scene.updateMatrixWorld(true);
+  const r=R3.domElement.getBoundingClientRect(),inset=inIns(ev);
+  const x=ev.clientX-r.left-(inset?INS.x:0),y=ev.clientY-r.top-(inset?INS.y:0);
+  const w=inset?INS.w:r.width,h=inset?INS.h:r.height;
+  const cam=inset?cam2:camera,minDist=inset?Math.max(0,cam2.near):0;
+  raycaster.setFromCamera(new THREE.Vector2(x/w*2-1,-(y/h)*2+1),cam);
+  raycaster.near=minDist;
+  return {cam,minDist};
+}
+// 射線打到的全部位置，由近到遠：去掉被切掉的部分；口掃是空心的，只留面向鏡頭的外表面
+function hitAll(ev,objs){
+  const {minDist}=aim(ev);
+  const all=raycaster.intersectObjects(objs.filter(o=>o&&o.visible),false).filter(h=>h.distance>=minDist);
+  const normalMatrix=new THREE.Matrix3(),normal=new THREE.Vector3();
+  const outer=all.filter(h=>{
+    if(!h.face)return true;
+    normalMatrix.getNormalMatrix(h.object.matrixWorld);
+    normal.copy(h.face.normal).applyMatrix3(normalMatrix);
+    return normal.dot(raycaster.ray.direction)<0;
+  });
+  return outer.length?outer:all;
+}
 function hit(ev,objs){
-  aim(ev);
-  return raycaster.intersectObjects(objs.filter(o=>o&&o.visible),false)[0];
+  return hitAll(ev,objs)[0];
+}
+// 調整已經有的點：取離原位置最近的表面；全部都太遠＝滑鼠穿過牙縫打到後面，回傳 null，點留在原位
+// slide＝拖曳時滑鼠一次移動很多：深度差在範圍內就可以跟過去，不然快速拖曳會卡住
+function hitNear(ev,H,prevLocal,maxJumpMm,slide){
+  const hits=hitAll(ev,[H]);
+  if(!hits.length)return null;
+  if(!prevLocal)return hits[0];
+  const prevW=new THREE.Vector3(...prevLocal).applyMatrix4(H.matrixWorld);
+  let best=null;
+  hits.forEach(h=>{
+    const dist=h.point.distanceTo(prevW);
+    if(!best||dist<best.dist)best={h,dist};
+  });
+  if(best.dist<=maxJumpMm)return best.h;
+  if(!slide)return null;
+  const depth=h=>Math.abs(h.point.clone().sub(prevW).dot(raycaster.ray.direction));
+  return depth(hits[0])<=maxJumpMm?hits[0]:null;
+}
+const JUMP={drag:6,inset:8,place:10};                // 允許點一次移動多遠，mm
+let noticeTimer=0;
+function notice(txt){                                // 借用高低差那一行，4 秒後恢復
+  const el=M.querySelector('#btDz');
+  if(!el)return;
+  el.textContent=txt;
+  el.style.color=DZ_TEXT.warn;
+  el.style.fontWeight='700';
+  clearTimeout(noticeTimer);
+  noticeTimer=setTimeout(showHeight,4000);
+}
+// 點一下重放已經有的點
+function hitReplace(ev,H,prevLocal){
+  const near=hitNear(ev,H,prevLocal,JUMP.place);
+  if(near)return near;
+  const first=hit(ev,[H]);
+  if(!first)return null;
+  const up=new THREE.Vector3(0,0,1).applyQuaternion(rig.quaternion);
+  if(!inIns(ev)&&up.z>.7)return first;               // 從咬合面看，不會穿過牙縫，可以直接放到遠的地方
+  notice('⚠ 離原點太遠（可能穿過牙縫），請轉回咬合面或拖曳微調');
+  return null;
 }
 const toLocal=(obj,pw)=>{const p=pw.clone().applyMatrix4(new THREE.Matrix4().copy(obj.matrixWorld).invert());return [p.x,p.y,p.z]};
 function setPt(k,p){if(ST.mode==='ojob'){OJS().plane[k]=p;return}if(/^A[RLF]$/.test(k)){A().arc[k]=p;return}if(ST.mode==='cos'){ST.cos.fix[k]=p;recos()}else A().pts[k]=p}
 function place(ev){if(ST.mode==='view'){if(!measOn)return;const h=hit(ev,[VIEW.lower,VIEW.upper]);if(!h)return;const p=toLocal(rig,h.point);if(!measA){measA=p}else{ST.meas.push({a:measA,b:p});measA=null;save()}refresh();return}
-  const H=host();if(!H)return;const h=hit(ev,[H]);if(!h)return;const L=PTS();if(!L[cur])return;snap();const pk=L[cur][0],pp=toLocal(H,h.point),redo=ST.mode==='bolton'&&!!A().pts[pk];setPt(pk,pp);
+  const H=host(),L=PTS();
+  if(!H||!L[cur])return;
+  const pk=L[cur][0],redo=ST.mode==='bolton'&&!!A().pts[pk];
+  const h=redo?hitReplace(ev,H,A().pts[pk]):hit(ev,[H]);
+  if(!h)return;
+  snap();
+  const pp=toLocal(H,h.point);
+  setPt(pk,pp);
   if(ST.mode==='bolton'&&ST.link){const q=partner(pk);if(q&&!A().pts[q])A().pts[q]=pp.slice()}                 // 接觸點：相鄰那顆牙的對應點一起放
   if(!redo){                                         // 重新調整已經有的點：留在這一點，不跳到下一顆牙
     const nx=L.findIndex(([k],i)=>i>cur&&!SP()[k]);
@@ -689,6 +763,16 @@ function place(ev){if(ST.mode==='view'){if(!measOn)return;const h=hit(ev,[VIEW.l
   }
   save();
   refresh();
+}
+function insetClick(e,k){                            // 在輔助視角點一下＝微調目前這一點
+  const H=host(),h=H&&hitNear(e,H,SP()[k],JUMP.inset);
+  if(h){
+    snap();
+    setPt(k,toLocal(H,h.point));
+    save();
+  }
+  refresh();
+  if(!h)notice('這裡點不到看得見的牙面，點留在原位');
 }
 function bind(){const el=R3.domElement;let down=null,raf=0,hover=0;
   const hoverCursor=e=>{                             // 滑到可以拖的點上面，游標變成手
@@ -729,12 +813,17 @@ function bind(){const el=R3.domElement;let down=null,raf=0,hover=0;
         if(!down)return;                             // 已經放開滑鼠
         if(k==='ROT')return rotDrag(at);
         if(k==='TILT')return tiltDrag(at);
-        const H=host(),h=H&&hit(at,[H]);
-        if(!h)return;
+        const H=host(),point=ST.mode==='bolton'&&!/^A/.test(k);
+        if(!H||!!down.inset!==inIns(at))return;      // 拖到另一個視角裡面：兩邊看的方向不同，不跟過去
+        const h=point?hitNear(at,H,A().pts[k],JUMP.drag,!down.inset):hit(at,[H]);
+        if(!h){
+          if(point)notice('滑鼠下面不是這顆牙的表面，點先停在原位');
+          return;
+        }
         const p=toLocal(H,h.point);
         setPt(k,p);
         if(link)A().pts[link]=p.slice();
-        if(ST.mode!=='bolton'||/^A/.test(k))return refresh();
+        if(!point)return refresh();
         NOPANEL=true;                                // 卡尺、頂線顏色、高低差跟著動；面板其他數字放開滑鼠才更新
         refresh();
         NOPANEL=false;
@@ -746,7 +835,7 @@ function bind(){const el=R3.domElement;let down=null,raf=0,hover=0;
     if(down.b===2){rig.position.x+=dx/ppm;rig.position.y-=dy/ppm}
     else{const q1=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),dx*.008),q2=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),dy*.008);rig.quaternion.premultiply(q1).premultiply(q2)}
     down.x=e.clientX;down.y=e.clientY;draw()});
-  window.addEventListener('mouseup',e=>{if(!down)return;const d=down;down=null;if(d.k){setCursor('');if(d.place&&!d.moved)return place(e);if(d.inset&&!d.moved){const H=host(),h=H&&hit(e,[H]);if(h){snap();setPt(d.k,toLocal(H,h.point))}}save();refresh();return}if(ST.mode==='ojob'&&OJS().step==='cut')return;if(!d.moved&&d.b===0&&e.target===el)place(e)});
+  window.addEventListener('mouseup',e=>{if(!down)return;const d=down;down=null;if(d.k){setCursor('');if(d.place&&!d.moved)return place(e);if(d.inset&&!d.moved){insetClick(e,d.k);return}save();refresh();return}if(ST.mode==='ojob'&&OJS().step==='cut')return;if(!d.moved&&d.b===0&&e.target===el)place(e)});
   el.addEventListener('wheel',e=>{e.preventDefault();const r=el.getBoundingClientRect(),ppm=r.height/VS,mx=e.clientX-r.left-r.width/2,my=e.clientY-r.top-r.height/2;
     const f=Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.002),nv=Math.max(5,Math.min(250,VS*f));                       // 以滑鼠位置為中心縮放
     rig.position.x=mx*nv/r.height-(mx*VS/r.height-rig.position.x);rig.position.y=-my*nv/r.height-(-my*VS/r.height-rig.position.y);VS=nv;cam();draw()},{passive:false});

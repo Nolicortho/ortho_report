@@ -1,5 +1,6 @@
 /* v4：畫圖工具改用共用畫筆（shared/draw_overlay.js）：手繪、直線、箭頭、角度，和照片、側貌模擬一樣；
        裝置圖示拿掉箭頭、加上 open coil spring，同類型的排在一起。
+       2026-12-26：加上半透明牙齒（示範牙齒要移到哪裡）；修正復原、全部清除後裝置還留在畫面上；Delete、Ctrl+Z。
    v3：加上 Forsus（左右兩側，上顎大臼齒到下顎弓線）。
    v2：加上 TPA、Nance、MSE、LHA（Lingual holding arch），會照模型的形狀自動裝在大臼齒上。
    模型檢視的說明工具：畫筆、裝置圖示（骨釘、矯正器、橡皮筋、TPA…）。給病人說明用，不存進病例。
@@ -11,7 +12,7 @@
   const STEEL = 0xc9d1da, GOLD = 0xe0b04a;
   let X = null, bar = null, group = null, live = false, mode = '', sel = null, drag = null, map = null;
   let pen = null, board = null;                         // 共用畫筆，和它畫到一半時用的透明畫布
-  const items = [];                                     // 畫上去的東西，依先後順序：{ kind: 'line' | 'part' | 'band' | 'span' | 'forsus' | 'coil', node, … }
+  const items = [];                                     // 畫上去的東西，依先後順序：{ kind: 'line' | 'part' | 'band' | 'span' | 'forsus' | 'coil' | 'tooth', node, … }
 
   const isLine = it => it.kind === 'line';
   const V = a => new THREE.Vector3(a[0], a[1], a[2]);
@@ -695,16 +696,170 @@
     if (n && !it.ends.includes(n)) { it.ends[end] = n; drawCoil(it); }
   }
 
+  // ---------- 半透明牙齒：示範牙齒要移到哪裡 ----------
+  // 形狀的座標：x＝近遠心、y＝往咬合面、z＝往頰側；y＝0 是牙冠和牙根的交界；單位 mm
+  const GHOST = { color: 0x38bdf8, glow: 0x0c4a6e, edge: 0x0369a1, chosen: 0xffd34d };
+  const THROUGH = 12;                                   // 埋在模型裡 12 mm 以內還看得到、點得到
+  const ROUND = 40;                                     // 一圈幾個點
+  const bump = (x, z, cx, cz, wide) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (wide * wide));
+  const ghostIcon = d => `<g fill="rgba(56,189,248,.35)" stroke="#7dd3fc" stroke-width="1.5">${d}</g>`;
+  // crown：[高度, 半寬, 半厚, 前後偏移] 由牙頸到咬合面；top：咬合面的起伏；square：越大越方；roots：[x, z, 半寬, 半厚, 長度, 往外斜]
+  const TEETH = {
+    tooth_inc: {
+      name: '門牙', tip: '半透明門牙：示範牙齒要移到哪裡', middle: 5.2, square: 2.5,
+      icon: ghostIcon('<path d="M8 11Q8.6 3 12 2q3.4 1 4 9z"/><path d="M7.5 11h9q1.5 6 .8 10.5H6.7Q6 17 7.5 11z"/>'),
+      crown: [[0, 3.1, 3.1, 0], [1.5, 3.4, 3.3, .1], [4, 3.9, 2.6, .5], [7, 4.25, 1.7, .9], [9.3, 4.2, 1, 1.1], [10.1, 4, .7, 1.15]],
+      top: () => .4,
+      roots: () => [[0, 0, 3.1, 3.1, 11, 0]],
+    },
+    tooth_can: {
+      name: '犬齒', tip: '半透明犬齒：示範牙齒要移到哪裡', middle: 5, square: 2.2,
+      icon: ghostIcon('<path d="M8.2 11Q9 2.5 12 1.5q3 1 3.8 9.5z"/><path d="M8 11h8q2 3.5 1.2 6L12 22.5 6.8 17Q6 14.5 8 11z"/>'),
+      crown: [[0, 2.9, 3.4, 0], [1.5, 3.2, 3.6, .1], [4, 3.7, 3, .4], [6.5, 3.9, 2.2, .7], [7.8, 3.5, 1.6, .8]],
+      top: x => 2.7 * (1 - Math.min(1, Math.abs(x) / 3.5)) ** .9,
+      roots: () => [[0, 0, 2.9, 3.4, 14, 0]],
+    },
+    tooth_pre: {
+      name: '小臼齒', tip: '半透明小臼齒：示範牙齒要移到哪裡', middle: 4.2, square: 2.4,
+      icon: ghostIcon('<path d="M8 12Q9 3.5 12 2.5q3 1 4 9.5z"/><path d="M7.8 12h8.4q2 3.5 1.3 8.5-2.5 1.5-4 0L12 19l-1.5 1.5q-1.5 1.5-4 0Q5.8 15.5 7.8 12z"/>'),
+      crown: [[0, 2.5, 3.5, 0], [1.5, 2.9, 3.9, 0], [3.5, 3.4, 4.1, 0], [5.5, 3.5, 3.8, 0], [6.7, 3.1, 3.2, 0]],
+      top: (x, z) => 1.8 * bump(x, z, 0, 2.1, 1.7) + 1.2 * bump(x, z, 0, -2.1, 1.7) - .3,
+      roots: () => [[0, 0, 2.5, 3.5, 11, 0]],
+    },
+    tooth_mol: {
+      name: '大臼齒', tip: '半透明大臼齒：示範牙齒要移到哪裡', middle: 3.9, square: 3.2,
+      icon: ghostIcon('<path d="M4.5 12Q4 5 6.5 2.5 9.5 5 10.5 10h3q1-5 4-7.5Q20 5 19.5 12z"/><path d="M4.5 12h15q2 4 .8 8.5-2.3 1.8-4.6 0L12 19l-3.7 1.5q-2.3 1.8-4.6 0Q2.5 16 4.5 12z"/>'),
+      crown: [[-4.5, 1.5, 2, 0], [-3, 3.2, 3.2, 0], [-1, 4.1, 4.1, 0], [.3, 4.4, 4.4, 0], [1.5, 4.8, 4.8, 0], [3.3, 5.25, 5, 0], [5, 5.2, 4.7, 0], [6.2, 4.7, 4.1, 0]],
+      top: (x, z) => [[2.5, 2.3], [-2.5, 2.3], [2.5, -2.2], [-2.5, -2.2]].reduce((h, c) => h + 1.9 * bump(x, z, ...c, 1.7), 0) - .3,
+      // 上顎三根（頰側兩根、顎側一根），下顎兩根（近心、遠心）
+      roots: upper => (upper ? [[2.3, 1.8, 1.7, 1.8, 10, .12], [-2.3, 1.8, 1.7, 1.8, 10, .12], [0, -1.9, 2.1, 1.8, 11, .16]] : [[2.2, 0, 1.8, 3.3, 11, .1], [-2.2, 0, 1.8, 3.3, 11, .1]]),
+    },
+  };
+  function ring(w, d, square, cx, cz, height) {         // 一圈外形：square＝2 是橢圓，越大越方
+    return Array.from({ length: ROUND }, (_, i) => {
+      const t = i / ROUND * Math.PI * 2, c = Math.cos(t), k = Math.sin(t);
+      const x = Math.sign(c) * Math.abs(c) ** (2 / square) * w, z = Math.sign(k) * Math.abs(k) ** (2 / square) * d;
+      return [x + cx, typeof height === 'function' ? height(x, z) : height, z + cz];
+    });
+  }
+  function loft(rows) {                                 // 由下往上一圈一圈 → 曲面
+    const g = new THREE.BufferGeometry(), index = [];
+    for (let i = 0; i < rows.length - 1; i++) {
+      for (let k = 0; k < ROUND; k++) {
+        const a = i * ROUND + k, b = i * ROUND + (k + 1) % ROUND;
+        index.push(a, a + ROUND, b, b, a + ROUND, b + ROUND);
+      }
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(rows.flat(2), 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return g;
+  }
+  function smoothSteps(list, n) {                       // 幾個高度的尺寸 → 中間補成平順的曲線
+    const at = (i, k) => list[Math.max(0, Math.min(list.length - 1, i))][k];
+    return Array.from({ length: n + 1 }, (_, j) => {
+      const t = j / n * (list.length - 1), i = Math.min(list.length - 2, Math.floor(t)), f = t - i;
+      return list[0].map((_, k) => {
+        const [a, b, c, d] = [at(i - 1, k), at(i, k), at(i + 1, k), at(i + 2, k)];
+        return b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+      });
+    });
+  }
+  function toothShapes(type, upper) {
+    const { crown, top, square, roots } = TEETH[type], single = roots(upper).length === 1, steps = smoothSteps(crown, 16), end = steps[steps.length - 1];
+    const body = steps.map(([y, w, d, z]) => ring(w, d, square, 0, z, y));
+    [.92, .8, .65, .5, .35, .2, .08, .001].forEach(k => {                                    // 咬合面：往中間收，邊緣是圓的
+      const soft = Math.min(1, (1 - k) / .3);
+      body.push(ring(end[1] * k, end[2] * k, square, 0, end[3], (x, z) => end[0] + soft * top(x, z)));
+    });
+    const rootRows = ([x, z, w, d, long, lean], from) => Array.from({ length: 15 }, (_, i) => {
+      const t = 1 - i / 14, k = Math.sqrt(Math.max(0, 1 - t ** 2.2)) * (1 - .25 * t) + .001;                         // 根尖是圓的
+      return ring(w * k, d * k, 2.1, x + Math.sign(x) * lean * long * t, z + Math.sign(z) * lean * long * t, from - long * t);
+    });
+    if (single) return [loft([...rootRows(roots(upper)[0], 0).slice(0, -1), ...body])];
+    body.unshift(ring(.01, .01, square, 0, 0, crown[0][0]));
+    return [loft(body), ...roots(upper).map(q => loft(rootRows(q, -1)))];
+  }
+  // 清透的材質：輪廓邊緣比較深；closer：當作離鏡頭近一點，埋在模型裡的部分才看得到
+  function ghostSkin(opacity, closer, edge) {
+    const m = new THREE.MeshPhongMaterial({ color: GHOST.color, emissive: GHOST.glow, emissiveIntensity: .25, transparent: true, opacity, shininess: 80, depthWrite: false });
+    m.onBeforeCompile = s => {
+      s.uniforms.edge = edge;
+      s.uniforms.closer = { value: closer };
+      s.vertexShader = 'uniform float closer;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n gl_Position.z += projectionMatrix[2][2] * closer;');
+      s.fragmentShader = 'uniform vec3 edge;\n' + s.fragmentShader.replace('#include <output_fragment>', `#include <output_fragment>
+        float side = pow(1. - abs(normal.z), 2.);
+        gl_FragColor = vec4(mix(gl_FragColor.rgb, edge, side), gl_FragColor.a * (1. + side));`);
+    };
+    return m;
+  }
+  function drawTooth(it) {
+    if (it.node) free(it.node);
+    it.node = new THREE.Group();
+    it.edge = { value: new THREE.Color(GHOST.edge) };
+    const shapes = toothShapes(it.type, it.up < 0);
+    // 先畫在模型前面的部分，再淡淡地畫埋在模型裡的部分。每次都先記下深度，才不會看到牙齒內部的面
+    [[.48, 0, 1], [.2, THROUGH, 3]].forEach(([opacity, closer, turn]) => shapes.forEach(geo => {
+      const depthOnly = new THREE.Mesh(geo, ghostSkin(opacity, closer, it.edge)), skin = new THREE.Mesh(geo, ghostSkin(opacity, closer, it.edge));
+      depthOnly.material.colorWrite = false;
+      depthOnly.material.depthWrite = true;
+      depthOnly.renderOrder = turn;
+      skin.renderOrder = turn + 1;
+      it.node.add(depthOnly, skin);
+    }));
+    group.add(it.node);
+    placeTooth(it);
+  }
+  function placeTooth(it) {                             // pos＝牙冠中央；up＝牙冠朝上（1）或朝下（-1）；out＝頰側
+    const y = new THREE.Vector3(0, 0, it.up), z = new THREE.Vector3(it.out[0], it.out[1], 0), x = y.clone().cross(z);
+    const spin = (axis, deg) => new THREE.Quaternion().setFromAxisAngle(axis, deg * Math.PI / 180);
+    it.node.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    it.node.quaternion.multiply(spin(new THREE.Vector3(0, 0, 1), it.tilt)).multiply(spin(new THREE.Vector3(0, 1, 0), it.turn));
+    it.node.scale.setScalar(it.size);
+    it.node.position.copy(it.pos).add(new THREE.Vector3(0, -TEETH[it.type].middle * it.size, 0).applyQuaternion(it.node.quaternion));
+  }
+  function facing(S, p) {                               // 這個位置的牙弓：頰側、近心的方向
+    const n = nearest(S, p);
+    if (!n) return { out: unit2(minus(p, S.heart)), mesial: [0, 1] };
+    const t = S.teeth[n], mesial = unit2(minus(t.m, t.d)), c = center(S, n), v = [-mesial[1], mesial[0]];
+    const inward = (c[0] - S.heart[0]) * v[0] + (c[1] - S.heart[1]) * v[1] < 0;
+    return { out: inward ? [-v[0], -v[1]] : v, mesial };
+  }
+  function addTooth(type, at) {
+    const S = readArch(at.arch), up = S.up, pos = V(at.p);
+    if (at.n.z * up > .5) pos.z -= up * TEETH[type].middle;                                  // 放在咬合面上：讓咬合面對齊，不要整顆浮起來
+    const it = { kind: 'tooth', type, arch: at.arch, up, out: facing(S, at.p).out, pos, turn: 0, tilt: 0, size: 1, node: null };
+    items.push(it); drawTooth(it);
+    return it;
+  }
+  function moveTooth(it, dx, dy) {                      // 沿著畫面移動 dx、dy 像素，不管下面有沒有模型
+    const k = 1 / perMm();
+    it.pos.add(new THREE.Vector3(dx * k, -dy * k, 0).applyQuaternion(X.rig.quaternion.clone().invert()));
+    placeTooth(it);
+  }
+  function tiltTooth(it, deg) {                         // 正的＝牙冠往近心倒
+    const { mesial } = facing(readArch(it.arch), it.pos.toArray()), right = new THREE.Vector3(0, 0, it.up).cross(new THREE.Vector3(it.out[0], it.out[1], 0));
+    it.tilt += right.x * mesial[0] + right.y * mesial[1] > 0 ? -deg : deg;
+  }
+  function flipTooth(it) {                              // 牙冠換一個方向，也換到另一顎（那一顎藏起來時不換，才不會消失）
+    const other = it.arch === 'upper' ? 'lower' : 'upper';
+    it.up = -it.up;
+    it.tilt = -it.tilt;
+    if (seen(other)) it.arch = other;
+    drawTooth(it);
+  }
+
+  const REACH = { span: 2.5, tooth: THROUGH };          // 埋在模型表面下多少 mm 還點得到；其他裝置 1.5
   const over = e => {                                   // 滑鼠下面是哪個裝置
     const [x, y] = spot(e), el = X.gl.domElement, ray = new THREE.Raycaster();
     X.scene.updateMatrixWorld(true);
     ray.setFromCamera(new THREE.Vector2(x / el.clientWidth * 2 - 1, 1 - y / el.clientHeight * 2), X.camera);
     const list = items.filter(it => it.kind !== 'line' && it.node.visible), hits = ray.intersectObjects(list.map(it => it.node), true), at = raw(snapshot(), x, y);
     const wall = at ? V(at.p).applyMatrix4(X.rig.matrixWorld).z : -Infinity;
-    const h = hits.find(k => k.point.z > wall - 1.5);   // 被模型擋住的不算
+    const owner = o => { while (o.parent !== group) o = o.parent; return list.find(k => k.node === o); };
+    const h = hits.find(k => k.point.z > wall - (REACH[owner(k.object).kind] || 1.5));        // 被模型擋住的不算
     if (!h) return null;
-    let n = h.object; while (n.parent !== group) n = n.parent;
-    const it = list.find(k => k.node === n);
+    const it = owner(h.object);
     if (it.kind === 'span') { const p = X.rig.worldToLocal(h.point.clone()); return { it, end: spanEnd(it, [p.x, p.y]) }; }
     if (it.kind === 'forsus' || it.kind === 'coil') return { it, end: gripEnd(it, X.rig.worldToLocal(h.point.clone())) };
     if (it.kind !== 'band') return { it };
@@ -715,22 +870,24 @@
 
   // ---------- 畫面 ----------
   const CSS = `#msBar{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:7;display:flex;flex-direction:column;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 160px);user-select:none}
+    #msBar.busy{opacity:.25;pointer-events:none}
     #msBar[hidden],#msBar [hidden]{display:none!important}
     #msBar .ms-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;padding:7px 10px;border-radius:12px;background:rgba(12,11,10,.82);border:1px solid rgba(217,189,124,.25)}
     #msInk{position:absolute;left:0;top:0;width:100%;height:100%;z-index:5;pointer-events:none}
     #msBar .draw-bar{position:static;transform:none;max-width:100%}
-    #msBar .ms-group{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+    #msBar .ms-group{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:3px;border-radius:10px;background:rgba(255,255,255,.045)}
     #btTool #msBar .ms-part{display:flex;flex-direction:column;align-items:center;gap:2px;width:68px;padding:5px 2px;font-size:12px;cursor:grab;touch-action:none}
     #msBar .ms-part svg,#msGhost svg{width:28px;height:28px;fill:#d5dbe2;stroke:#20262d;stroke-width:1;stroke-linejoin:round;pointer-events:none}
     #msBar .ms-sep{width:1px;height:22px;background:rgba(255,255,255,.2);margin:0 4px}#msBar .ms-tip{color:#cfc6b6;font-size:12px}
     #msGhost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%) scale(1.5);opacity:.9}`;
   const svg = s => `<svg viewBox="0 0 24 24">${s}</svg>`;
-  const all = { ...PARTS, band: BAND, ...SPANS, forsus: FORSUS, coil: COIL };
+  const all = { ...PARTS, band: BAND, ...SPANS, forsus: FORSUS, coil: COIL, ...TEETH };
   const GROUPS = [                                      // 圖示列的順序：同類型的放在一起
     ['bracket', 'coil', 'band', 'button', 'tad'],       // 矯正器、推拉牙齒的力量
     ['attach', 'turbo'],                                // 黏在牙齒上的樹脂
     ['tpa', 'nance', 'lha'],                            // 固定大臼齒
     ['mse', 'forsus'],                                  // 擴張上顎、下顎往前
+    ['tooth_inc', 'tooth_can', 'tooth_pre', 'tooth_mol'],                                    // 半透明牙齒
   ];
   const partButton = k => `<button class="ms-part" data-part="${k}" title="${all[k].tip}">${svg(all[k].icon)}<span>${all[k].name}</span></button>`;
   function mount(env) {
@@ -738,9 +895,9 @@
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     bar = document.createElement('div'); bar.id = 'msBar';
     bar.innerHTML = `
-      <div class="ms-row" data-for="part-sel"><span class="ms-tip" id="msName"></span><button data-do="left" title="逆時針轉">⟲</button><button data-do="right" title="順時針轉">⟳</button><button data-do="small" title="縮小">－</button><button data-do="big" title="放大">＋</button><button data-do="del">刪除</button></div>
+      <div class="ms-row" data-for="part-sel"><span class="ms-tip" id="msName"></span><button data-do="left" title="逆時針轉">⟲</button><button data-do="right" title="順時針轉">⟳</button><button data-do="distal" title="牙冠往遠心倒 10 度">遠心傾</button><button data-do="mesial" title="牙冠往近心倒 10 度">近心傾</button><button data-do="flip" title="牙冠上下翻轉，換到另一顎">翻轉</button><button data-do="small" title="縮小">－</button><button data-do="big" title="放大">＋</button><button data-do="del">刪除</button></div>
       <div data-for="pen"></div>
-      <div class="ms-row" data-for="part">${GROUPS.map(g => `<div class="ms-group">${g.map(partButton).join('')}</div>`).join('<span class="ms-sep"></span>')}</div>
+      <div class="ms-row" data-for="part">${GROUPS.map(g => `<div class="ms-group">${g.map(partButton).join('')}</div>`).join('')}</div>
       <div class="ms-row"><button data-panel="pen">畫筆</button><button data-panel="part">裝置圖示</button><span class="ms-sep" data-for="part"></span><button data-do="undo" data-for="part">復原</button><button data-do="clear" data-for="part">全部清除</button><span class="ms-tip" id="msTip"></span></div>`;
     X.box.insertBefore(bar, X.box.lastElementChild);
     board = document.createElement('canvas'); board.id = 'msInk';
@@ -769,46 +926,87 @@
     const some = items.some(it => !isLine(it));
     bar.querySelectorAll('[data-do=undo],[data-do=clear]').forEach(b => { b.disabled = !some; b.style.opacity = some ? 1 : .45; });
     $('#msName').textContent = sel ? all[sel.type || 'band'].name : '';
-    bar.querySelectorAll('[data-do=left],[data-do=right]').forEach(b => { b.hidden = !sel || sel.kind !== 'part'; });
-    $('#msTip').textContent = mode === 'pen' ? (pen.style.mode === 'angle' ? '角度：依序點第一邊、頂點、第二邊' : '在模型上拖曳＝畫線，在空白處拖曳＝轉動模型') : sel && sel.kind === 'span' ? '拖 band 或中間可以調整位置' : sel && (sel.kind === 'forsus' || sel.kind === 'coil') ? '拖兩端可以換接在哪一顆牙' : mode === 'part' ? '把圖示拖到模型上' : '';
+    bar.querySelectorAll('[data-do=left],[data-do=right]').forEach(b => { b.hidden = !sel || !['part', 'tooth'].includes(sel.kind); });
+    bar.querySelectorAll('[data-do=mesial],[data-do=distal],[data-do=flip]').forEach(b => { b.hidden = !sel || sel.kind !== 'tooth'; });
+    $('#msTip').textContent = mode === 'pen' ? (pen.style.mode === 'angle' ? '角度：依序點第一邊、頂點、第二邊' : '在模型上拖曳＝畫線，在空白處拖曳＝轉動模型') : sel && sel.kind === 'span' ? '拖 band 或中間可以調整位置' : sel && (sel.kind === 'forsus' || sel.kind === 'coil') ? '拖兩端可以換接在哪一顆牙' : sel && sel.kind === 'tooth' ? '拖曳＝沿著畫面移動，可以移到模型外面' : mode === 'part' ? '把圖示拖到模型上' : '';
     X.gl.domElement.style.cursor = mode === 'pen' ? 'crosshair' : '';
   }
   // 畫筆和裝置各自復原、清除，不會互相影響
   const isPart = it => !isLine(it);
-  function drop(it) { items.splice(items.indexOf(it), 1); free(it.node); }
+  function drop(it) {                                   // 從清單和畫面上一起拿掉
+    const i = items.indexOf(it);
+    if (i >= 0) items.splice(i, 1);
+    if (sel === it) sel = null;
+    if (drag && drag.it === it) drag = null;            // 正在拖的時候刪掉：不要再畫回來
+    if (it.node) free(it.node);
+    it.node = null;
+  }
   function wipe(which) { items.filter(which).forEach(drop); sync(); X.draw(); }
   function undoLine() {
     if (pen.busy) { pen.undo(); return; }
     const last = items.filter(isLine).pop();
     if (last) { drop(last); sync(); X.draw(); }
   }
-  function key(e) {                                     // 畫筆開著時：Esc 放棄畫到一半的、Ctrl+Z 復原
-    if (!live || mode !== 'pen' || !bar.getClientRects().length || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-    const undo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z';
-    if (undo) undoLine();
-    if (undo || (e.key === 'Escape' && pen.cancel())) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    }
+  function key(e) {                                     // 用掉這個按鍵就不讓模型工具再收到
+    if (!live || !bar.getClientRects().length || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (!shortcut(e)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
   }
+  function shortcut(e) {                                // 畫筆：Esc 放棄畫到一半的、Ctrl+Z；裝置：Delete、Ctrl+Z
+    const undo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z';
+    if (mode === 'pen') {
+      if (undo) undoLine();
+      return undo || (e.key === 'Escape' && pen.cancel());
+    }
+    if (sel && (e.key === 'Delete' || e.key === 'Backspace')) {
+      act('del');
+      return true;
+    }
+    if (undo && mode === 'part') {
+      act('undo');
+      return true;
+    }
+    return false;
+  }
+  function redraw(it) {
+    if (it.kind === 'part') place(it, it.at);
+    if (it.kind === 'span') drawSpan(it);
+    if (it.kind === 'forsus') drawForsus(it);
+    if (it.kind === 'coil') drawCoil(it);
+    if (it.kind === 'tooth') placeTooth(it);
+  }
+  const CHANGE = {                                      // 選取的裝置要怎麼變
+    left: it => { it.turn += 15; },
+    right: it => { it.turn -= 15; },
+    mesial: it => tiltTooth(it, 10),
+    distal: it => tiltTooth(it, -10),
+    flip: flipTooth,
+    big: it => { it.size = Math.min(3, it.size * 1.15); },
+    small: it => { it.size = Math.max(.5, it.size / 1.15); },
+  };
   function act(what) {
-    if (what === 'undo') { const last = items.filter(isPart).pop(); if (last) drop(last); }
-    if (what === 'clear') items.filter(isPart).forEach(drop);
-    if (sel) {
-      if (what === 'del') { drop(sel); sel = null; }
-      if (what === 'left' || what === 'right') sel.turn += what === 'left' ? 15 : -15;
-      if (what === 'big' || what === 'small') sel.size = Math.max(.5, Math.min(3, sel.size * (what === 'big' ? 1.15 : 1 / 1.15)));
-      if (sel && sel.kind === 'part') place(sel, sel.at);
-      if (sel && sel.kind === 'span') drawSpan(sel);
-      if (sel && sel.kind === 'forsus') drawForsus(sel);
-      if (sel && sel.kind === 'coil') drawCoil(sel);
+    if (what === 'undo') {
+      const last = items.filter(isPart).pop();
+      if (last) drop(last);
+    } else if (what === 'clear') items.filter(isPart).forEach(drop);
+    else if (what === 'del') {
+      if (sel) drop(sel);
+    } else if (sel && items.includes(sel)) {            // 只有變形才重畫；刪掉的不可以再畫，不然會留在畫面上
+      CHANGE[what](sel);
+      redraw(sel);
     }
     items.filter(b => b.kind === 'band').forEach(drawBand);
     sync(); X.draw();
   }
+  function takeKeys() {                                 // 之後按的鍵（Delete、Ctrl+Z）要送到這裡，不是剛才點的輸入框或外面的分頁
+    window.focus();
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  }
   function fromPalette(e, type) {                       // 從圖示列拖到模型上
     if (e.button) return;
     e.preventDefault(); e.stopPropagation();
+    takeKeys();
     const ghost = document.createElement('div'), b = e.currentTarget;
     ghost.id = 'msGhost'; ghost.innerHTML = svg(all[type].icon); document.body.append(ghost);
     const follow = ev => { ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; };
@@ -832,7 +1030,7 @@
         if (!it) { $('#msTip').textContent = '這裡找不到兩顆牙，請換一個位置'; return; }
         sel = it; sync(); X.draw(); return;
       }
-      sel = type === 'band' ? addBand(at, xy) : addPart(type, at);
+      sel = type === 'band' ? addBand(at, xy) : TEETH[type] ? addTooth(type, at) : addPart(type, at);
       sync(); X.draw();
     };
     b.setPointerCapture(e.pointerId); follow(e);
@@ -846,7 +1044,7 @@
     if (mode === 'pen') {
       if (!pen.busy && !pick(xy)) return;               // 空白處：照原本的方式轉動模型
       e.stopPropagation(); e.preventDefault();
-      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      takeKeys();
       drag = { pen: true }; penView = viewKey(); pen.down(...xy);
       return;
     }
@@ -854,6 +1052,7 @@
     sel = h ? h.it : null;
     if (h) {
       e.stopPropagation(); e.preventDefault();
+      takeKeys();
       drag = { it: h.it, end: h.end, xy };
       if (mode !== 'part') mode = 'part';
     }
@@ -867,6 +1066,13 @@
     const xy = spot(e), d = Math.hypot(xy[0] - drag.xy[0], xy[1] - drag.xy[1]);
     if (!drag.moved && d < 3) return;
     drag.moved = true;
+    bar.classList.add('busy');                          // 拖曳時工具列變淡，後面的模型才看得到
+    if (drag.it.kind === 'tooth') {                     // 不貼著牙面，移到模型外面也可以
+      moveTooth(drag.it, xy[0] - drag.xy[0], xy[1] - drag.xy[1]);
+      drag.xy = xy;
+      soon();
+      return;
+    }
     const at = pick(xy);
     if (!at) return;
     if (drag.it.kind === 'part') place(drag.it, at);
@@ -879,6 +1085,7 @@
   let wait = 0;
   function soon() { if (!wait) wait = requestAnimationFrame(() => { wait = 0; X.draw(); }); }
   function up(e) {
+    bar.classList.remove('busy');
     if (!drag) return;
     e.stopPropagation();
     const d = drag; drag = null;
@@ -897,6 +1104,7 @@
     const cam = eye();
     items.forEach(it => {
       if (!it.node) return;
+      if (it.edge) it.edge.value.setHex(it === sel ? GHOST.chosen : GHOST.edge);
       it.node.visible = it.kind === 'band' ? it.ends.every(x => seen(archOf(x))) : it.kind === 'forsus' ? seen('upper') && seen('lower') : seen(it.arch);
       it.node.traverse(o => {
         if (o.userData.rim) o.material.color.setHex(it === sel ? 0xffd34d : 0x20262d);
