@@ -30,8 +30,9 @@
 
   // ---------- 要存的資料 ----------
   // mv：每個部件 [往前 mm, 往上 mm, 順時針角度]；photo：照片在自動疊合之後再調整多少
+  // softCeph：側貌線不用照片輪廓，改用 Ceph 定點畫（照片抓錯時用）
   // edit：自動畫的節點修正了多少 [x, y] mm；nodes：醫師新增的節點在片子上的位置；order：改過的線由哪些節點組成（順序）
-  const blank = () => ({ mv: Object.fromEntries(NAMES.map(n => [n, [0, 0, 0]])), edit: {}, nodes: {}, order: {}, photo: { x: 0, y: 0, r: 0, s: 1 }, aligned: false, side: null, plans: [], plan: null });
+  const blank = () => ({ mv: Object.fromEntries(NAMES.map(n => [n, [0, 0, 0]])), edit: {}, nodes: {}, order: {}, photo: { x: 0, y: 0, r: 0, s: 1 }, aligned: false, side: null, softCeph: false, plans: [], plan: null });
   const clone = o => JSON.parse(JSON.stringify(o));
   const V = blank();
   const LS = () => (typeof LS_KEY !== 'undefined' ? LS_KEY : 'dx') + '::vto';
@@ -235,8 +236,11 @@
   const from = (line, i, p) => Math.min(line.length - 1, i + nearest(line.slice(i), p));               // 從第 i 點往下找最近的
   const chinSoft = P => add(P.Me, [1, 7]);              // 軟組織頦下點：骨頭的 Me 往下約 7 mm
   // 上唇（鼻子到上唇內側）、下唇（下唇內側到脖子）是兩條分開的線
-  function autoSoft(P, fit) {
-    const S = sideData(), C = Object.fromEntries(PAIR.map(([k, c]) => [k, P[c]])), me = chinSoft(P), neckAt = t => lerp(me, add(P.Go, [8, 26]), t);
+  // 有照片輪廓就用照片的；沒有、不能用、或醫師選了 Ceph（softCeph），就用 Ceph 定點畫
+  const autoSoft = (P, fit) => (!V.softCeph && photoSoft(P, fit)) || cephSoft(P);
+  const softBase = P => ({ C: Object.fromEntries(PAIR.map(([k, c]) => [k, P[c]])), me: chinSoft(P), neckAt: t => lerp(chinSoft(P), add(P.Go, [8, 26]), t) });
+  function photoSoft(P, fit) {                          // 照片的側面輪廓；不能用時回傳 null
+    const S = sideData(), { C, me, neckAt } = softBase(P);
     if (fit && (S.profile || []).length > 20) {         // 形狀用照片的輪廓，位置修到 Ceph 片上的四點
       const all = S.profile.map(p => app(fit.M, p));
       if (all[0][1] > all[all.length - 1][1]) all.reverse();
@@ -253,7 +257,10 @@
         return { up: simplify(curl(up, true), .3), lo: [...simplify(curl(lo.slice().reverse(), false).reverse(), .3), ...tail], short };
       }
     }
-    // 沒有照片：用 Ceph 的四個軟組織點，其他用平均厚度估計
+    return null;
+  }
+  function cephSoft(P) {                                // 用 Ceph 的四個軟組織點，其他用平均厚度估計
+    const { C, me, neckAt } = softBase(P);
     const nose = C.Pn, ul = C.UL, ll = C.LL, pg = C["Pog'"], na = add(P.N, [6.5, 2]), sn = [Math.min(ul[0] - 2, nose[0] - 12), lerp(nose, ul, .46)[1]], mid = lerp(ul, ll, .5)[1], deep = Math.min(ul[0], ll[0]) - 6;
     return { up: [add(P.N, [9, -14]), na, lerp(na, nose, .55), nose, add(lerp(nose, sn, .5), [0, 1.5]), sn, add(lerp(sn, ul, .5), [-1, 0]), ul, [ul[0] - 1.5, lerp(ul, ll, .32)[1]], [deep, mid - .3], [deep - 3.5, mid - .7]],
       lo: [[deep - 3.5, mid + .7], [deep, mid + .3], [ll[0] - 1.5, lerp(ul, ll, .7)[1]], ll, [Math.min(ll[0], pg[0]) - 3.5, lerp(ll, pg, .48)[1]], pg, me, neckAt(.3), neckAt(.6)] };
@@ -275,6 +282,13 @@
   function takeSoft() {                                 // 第一次修改側貌線：把自動畫的節點記下來，之後就以醫師的為準
     if (V.order.up && V.order.lo) return;
     SOFT.forEach(w => { const { ids, pts } = G.soft[w]; V.order[w] = ids.slice(); ids.forEach((id, i) => { V.nodes[id] = app(G.back, pts[i]); }); });
+  }
+
+  function clearSoft() {                                // 丟掉醫師改過的側貌線，回到自動畫的基準線
+    SOFT.forEach(w => {
+      (V.order[w] || []).forEach(id => delete V.nodes[id]);
+      delete V.order[w];
+    });
   }
 
   let G = null;                                         // 目前病人的輪廓（治療前）
@@ -347,7 +361,7 @@
 
   // ---------- 復原 ----------
   const undoList = [], redoList = [];
-  const state = () => JSON.stringify({ mv: V.mv, edit: V.edit, nodes: V.nodes, order: V.order, photo: V.photo });
+  const state = () => JSON.stringify({ mv: V.mv, edit: V.edit, nodes: V.nodes, order: V.order, photo: V.photo, softCeph: !!V.softCeph });
   function remember(before = state()) { undoList.push(before); if (undoList.length > 100) undoList.shift(); redoList.length = 0; }
   function travel(from, to) { if (!from.length) return; to.push(state()); Object.assign(V, JSON.parse(from.pop())); changed(true); }
   function changed(rebuild) { if (rebuild) build(); save(); panel(); draw(); }
@@ -411,7 +425,7 @@
     try {
       const r = await (await fetch('/api/face/auto?view=side', { method: 'POST', body: await (await fetch(src)).blob() })).json();
       if (mine !== opening || r.error) return false;
-      if (again) { remember(); SOFT.forEach(w => { (V.order[w] || []).forEach(id => delete V.nodes[id]); delete V.order[w]; }); }
+      if (again) { remember(); V.softCeph = false; clearSoft(); }       // 重抓成功：恢復用照片的輪廓
       V.side = { pts: r.pts, profile: r.profile || [], face: r.face || 'right', first: !!again };
       changed(true);
       return true;
@@ -650,26 +664,33 @@
         ${G.fit ? '' : '<div class="tip warn">側面照還沒有定點，側貌線先用 Ceph 的軟組織點估計。</div>'}
         ${G.soft.short ? '<div class="tip warn">照片的側面輪廓只抓到下巴，後面先用 Ceph 估計。可以按「重抓側面輪廓」。</div>' : ''}
         <div class="row"><button id="vtSide">重抓側面輪廓</button><button id="vtEdit0">還原成自動畫的輪廓</button><button data-next="2">下一步 ▶</button></div>`;
-      $('#vtEdit0').onclick = () => { remember(); V.edit = {}; V.nodes = {}; V.order = {}; changed(true); };
+      $('#vtEdit0').onclick = () => { remember(); V.edit = {}; V.nodes = {}; V.order = {}; V.softCeph = false; changed(true); };
       $('#vtSide').disabled = !photo;
       $('#vtSide').onclick = async () => { say('正在抓側面輪廓…'); say(await findProfile(images.f4, opening, true) ? '已重新抓好側面輪廓。' : '抓不到側面輪廓，照片背景要是素色。'); };
     } else if (step === 2) {
       const pick = '<div class="row"><button data-tune="0">移動照片</button><button data-tune="1">調整側貌線</button></div>';
       if (tune) {
-        sc.innerHTML = pick + '<div class="tip">只調整橘色的側貌線，照片不會動：<br>・拖曳橘點＝調整<br>・在線上點左鍵＝新增節點，按著可以直接拖<br>・在節點上點右鍵＝刪除節點<br>・拖曳空白處＝移動畫面</div><div class="row"><button id="vtSoft0">還原成自動畫的側貌線</button><button data-next="3">下一步 ▶</button></div>';
-        const reset = $('#vtSoft0'), edited = () => SOFT.some(w => V.order[w]);              // 醫師有沒有改過側貌線
-        reset.disabled = !edited();
-        reset.title = edited() ? '' : '目前已經是自動畫的側貌線';
-        reset.onclick = () => {
-          if (!edited()) return;
+        const hasPhoto = !!photoSoft(G.P, G.fit);                 // 有沒有能用的照片輪廓
+        sc.innerHTML = pick + '<div class="tip">只調整橘色的側貌線，照片不會動：<br>・拖曳橘點＝調整<br>・在線上點左鍵＝新增節點，按著可以直接拖<br>・在節點上點右鍵＝刪除節點<br>・拖曳空白處＝移動畫面</div><div class="row"><button id="vtSoftCeph">改用 Ceph 重設側貌線</button>' + (hasPhoto ? '<button id="vtSoft0">還原成自動畫的側貌線</button>' : '') + '<button data-next="3">下一步 ▶</button></div>';
+        const edited = SOFT.some(w => V.order[w]);                // 醫師有沒有改過側貌線
+        const usePhoto = hasPhoto && !V.softCeph;                 // 現在的基準線：照片輪廓，或 Ceph 定點
+        const resetTo = (ceph, message) => {
           remember();
-          SOFT.forEach(w => {
-            (V.order[w] || []).forEach(id => delete V.nodes[id]);
-            delete V.order[w];
-          });
+          V.softCeph = ceph;
+          clearSoft();
           changed(true);
-          say('已還原成自動畫的側貌線。');
+          say(message);
         };
+        const toCeph = $('#vtSoftCeph');
+        toCeph.disabled = !usePhoto && !edited;
+        toCeph.title = toCeph.disabled ? '目前已經是 Ceph 基準側貌線' : '';
+        toCeph.onclick = () => resetTo(true, '已改用 Ceph 定點重設側貌線，可拖曳橘點微調。');
+        const toPhoto = $('#vtSoft0');
+        if (toPhoto) {
+          toPhoto.disabled = usePhoto && !edited;
+          toPhoto.title = toPhoto.disabled ? '目前已經是照片自動側貌線' : '';
+          toPhoto.onclick = () => resetTo(false, '已還原成照片自動側貌線。');
+        }
       } else sc.innerHTML = pick + (photo ? `<div class="tip">照片已經依鼻尖、上下唇、頦部自動疊好。直接拖曳照片，或用下面的按鈕微調（每次 0.5 mm、0.5°、0.5%）。<br>按住 Shift 或滑鼠右鍵拖曳＝移動畫面。</div>
         ${G.fit ? (G.fit.off > 4 ? `<div class="tip warn">有一點差了 ${f1(G.fit.off)} mm，可能是拍照和照 X 光時嘴唇的姿勢不同，請確認。</div>` : '') : '<div class="tip warn">側面照沒有定點，不能自動疊合，請自己移動和縮放。</div>'}
         ${pad('<div class="row"><span>大小</span><button data-go="0,0,0,-1">－</button><button data-go="0,0,0,1">＋</button></div>')}`

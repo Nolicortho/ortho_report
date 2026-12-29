@@ -30,7 +30,7 @@ window.SHARED_MODULES = [
   },
   {
     "file": "vto_tool_v5.js",
-    "v": "2fd27072c6"
+    "v": "c23e3d9823"
   }
 ];
 window.SHARED_XRAY = [

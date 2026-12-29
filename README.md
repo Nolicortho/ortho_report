@@ -64,7 +64,7 @@ ortho_suite 的「⑥ 一鍵匯出」也可以直接匯出 `.nolic`，口掃會�
 
 VTO 的治療計畫存在 `vto.plans`：在這裡新增的計畫，關閉病例就會消失；先按 Pack 打包就會一起存進 `.nolic`。
 
-VTO 的 `open(3)` 會直接打開第 3 步；這裡只開放疊合微調（含側貌線的節點）和治療模擬，輪廓要在 ortho_suite 修。
+VTO 的 `open(3)` 會直接打開第 3 步；這裡只開放疊合微調（含側貌線的節點）和治療模擬，輪廓要在 ortho_suite 修。照片的側面輪廓抓錯時，按「改用 Ceph 重設側貌線」（`vto.softCeph`），就用 Ceph 定點重畫；照片位置不變，打包後也會保留。
 
 新模組先在這裡開發：檔案放 `modules_dev/`，在 `modules.js` 的那一項填 `file`、把 `need` 改成檢查需要的資料（回傳 `['English', '中文']`，沒問題就回傳空字串）。
 移到 ortho_suite：檔案放 `suite/web/` 的子資料夾，在 `diagnosis.html` 加一行 `<script src="/web/vto/vto_tool_v5.js">`，把路徑加進 `tools/sync_modules.py` 的 `WANTED`，再執行 `update_modules.bat`，並清掉 `modules.js` 裡的 `file`。
