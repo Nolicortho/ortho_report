@@ -1112,6 +1112,15 @@
       });
     });
   }
+  function reset() {                                    // 換成另一組模型：畫筆、裝置全部清掉（model_view 用）
+    pen.clear();
+    sel = null;
+    drag = null;
+    items.slice().forEach(drop);
+    ['upper', 'lower'].forEach(a => { delete ground[a]; });
+    map = null;
+    sync();
+  }
   // pen：矯正報告的 tools_host.js 用（那裡會先攔下按鍵和觸控）
-  window.ModelShow = { mount, update, items, pen: { key, abort: () => pen && pen.abort() } };
+  window.ModelShow = { mount, update, items, reset, pen: { key, abort: () => pen && pen.abort() } };
 })();

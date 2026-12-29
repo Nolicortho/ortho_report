@@ -22,7 +22,7 @@ window.SHARED_MODULES = [
   },
   {
     "file": "model_show_v4.js",
-    "v": "61d8e68370"
+    "v": "e6c66a81ad"
   },
   {
     "file": "bolton_tool_v16.js",
