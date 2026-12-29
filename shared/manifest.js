@@ -30,7 +30,7 @@ window.SHARED_MODULES = [
   },
   {
     "file": "vto_tool_v5.js",
-    "v": "70be8ca8ec"
+    "v": "2fd27072c6"
   }
 ];
 window.SHARED_XRAY = [
@@ -44,6 +44,6 @@ window.SHARED_XRAY = [
   },
   {
     "file": "xray_data.js",
-    "v": "d405ebad29"
+    "v": "31502e1189"
   }
 ];

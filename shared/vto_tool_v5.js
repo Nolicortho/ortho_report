@@ -657,7 +657,19 @@
       const pick = '<div class="row"><button data-tune="0">移動照片</button><button data-tune="1">調整側貌線</button></div>';
       if (tune) {
         sc.innerHTML = pick + '<div class="tip">只調整橘色的側貌線，照片不會動：<br>・拖曳橘點＝調整<br>・在線上點左鍵＝新增節點，按著可以直接拖<br>・在節點上點右鍵＝刪除節點<br>・拖曳空白處＝移動畫面</div><div class="row"><button id="vtSoft0">還原成自動畫的側貌線</button><button data-next="3">下一步 ▶</button></div>';
-        $('#vtSoft0').onclick = () => { remember(); SOFT.forEach(w => { (V.order[w] || []).forEach(id => delete V.nodes[id]); delete V.order[w]; }); changed(true); };
+        const reset = $('#vtSoft0'), edited = () => SOFT.some(w => V.order[w]);              // 醫師有沒有改過側貌線
+        reset.disabled = !edited();
+        reset.title = edited() ? '' : '目前已經是自動畫的側貌線';
+        reset.onclick = () => {
+          if (!edited()) return;
+          remember();
+          SOFT.forEach(w => {
+            (V.order[w] || []).forEach(id => delete V.nodes[id]);
+            delete V.order[w];
+          });
+          changed(true);
+          say('已還原成自動畫的側貌線。');
+        };
       } else sc.innerHTML = pick + (photo ? `<div class="tip">照片已經依鼻尖、上下唇、頦部自動疊好。直接拖曳照片，或用下面的按鈕微調（每次 0.5 mm、0.5°、0.5%）。<br>按住 Shift 或滑鼠右鍵拖曳＝移動畫面。</div>
         ${G.fit ? (G.fit.off > 4 ? `<div class="tip warn">有一點差了 ${f1(G.fit.off)} mm，可能是拍照和照 X 光時嘴唇的姿勢不同，請確認。</div>` : '') : '<div class="tip warn">側面照沒有定點，不能自動疊合，請自己移動和縮放。</div>'}
         ${pad('<div class="row"><span>大小</span><button data-go="0,0,0,-1">－</button><button data-go="0,0,0,1">＋</button></div>')}`

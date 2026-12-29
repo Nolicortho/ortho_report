@@ -157,8 +157,9 @@
     put('ant_mm', edits.d_antb_mm);
     put('ov_pct', edits.d_ovb_pct);
     put('ov_mm', edits.d_ovb_mm);
-    // 格數和現在的診斷頁不同（很舊的病例）就不讀，免得拿錯格
-    if (form && Object.keys(edits).length === form.count) Object.entries(form.keys).forEach(([name, key]) => put(name, edits[key]));
+    // 格數不認得（很舊的病例）就不讀，免得拿錯格。older：以前的格數，但這些欄位的位置沒有變
+    const known = form ? [form.count, ...(form.older || [])] : [];
+    if (known.includes(Object.keys(edits).length)) Object.entries(form.keys).forEach(([name, key]) => put(name, edits[key]));
     return out;
   }
 

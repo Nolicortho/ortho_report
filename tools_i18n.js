@@ -38,7 +38,8 @@
     '只調整橘色的側貌線，照片不會動：': 'Only the orange line changes. The photo stays in place:',
     '・拖曳橘點＝調整': '・Drag an orange dot to adjust', '・在線上點左鍵＝新增節點，按著可以直接拖': '・Left-click on the line to add a dot; hold to drag it',
     '・在節點上點右鍵＝刪除節點': '・Right-click a dot to delete it', '・拖曳空白處＝移動畫面': '・Drag empty space to move the view',
-    '還原成自動畫的側貌線': 'Reset soft tissue line', '這條線的節點太少，不能再刪。': 'Too few dots left on this line.',
+    '還原成自動畫的側貌線': 'Reset soft tissue line', '已還原成自動畫的側貌線。': 'Soft tissue line reset to automatic.', '目前已經是自動畫的側貌線': 'Already using the automatic soft tissue line',
+    '這條線的節點太少，不能再刪。': 'Too few dots left on this line.',
     '治療計畫': 'Treatment plans', '＋ 暫存目前的計畫': '+ Save current plan', '計畫名稱': 'Plan name', '有修改，還沒更新': 'Changed, not updated yet',
     '更新': 'Update',
     // 模型：畫筆、裝置圖示

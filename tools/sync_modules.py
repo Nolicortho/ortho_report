@@ -79,9 +79,21 @@ def xray_data(page):
     cells = json.loads(read(os.path.join(SUITE_WEB, "ceph", "tbo_sheet.json")))["cells"]
     data = dict(formulas={k: v for k, v in cells.items() if isinstance(v, str) and v.startswith("=")},
                 norms=json.loads(read(os.path.join(SUITE_WEB, "ceph", "norms.json"))),
-                edits=dict(count=form.count, keys=form.keys))
+                edits=dict(count=form.count, older=older_counts(form), keys=form.keys))
     return ("/* 由 tools/sync_modules.py 從 ortho_suite 產生，請不要手動修改 */\nwindow.XRAY_DATA = "
             + json.dumps(data, ensure_ascii=False, indent=1) + ";\n").encode("utf-8")
+
+
+def older_counts(form):
+    """診斷頁以前的格數。只有欄位的位置都沒變時才留著，這樣以前存的病例也讀得到手寫欄位。"""
+    try:
+        text = read(os.path.join(SHARED, "xray_data.js")).decode("utf-8")
+        old = json.loads(text[text.index("= ") + 2:].rstrip().rstrip(";"))["edits"]
+    except (OSError, ValueError, KeyError):
+        return []
+    if old["keys"] != form.keys:
+        return []
+    return sorted({old["count"], *old.get("older", [])} - {form.count})
 
 
 def latest():
