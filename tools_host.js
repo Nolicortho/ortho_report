@@ -91,7 +91,7 @@
     return list.filter(([root, pen]) => pen && document.querySelector(root)?.getClientRects().length).map(([, pen]) => pen);
   }
   window.addEventListener('keydown', e => {
-    if (parent.TxPlan.key(e)) {                                                              // P、Esc：治療計畫的浮層
+    if (parent.TxPlan.key(e) || parent.ReportCloud.key(e)) {                                 // P、Esc：治療計畫的浮層；「/」：雲端搜尋
       e.preventDefault();
       e.stopImmediatePropagation();
       return;

@@ -34,6 +34,7 @@ ortho_suite 的「⑥ 一鍵匯出」也可以直接匯出 `.nolic`，口掃會�
 | `shared/` | 從 ortho_suite 複製來的模組，**不要直接改** |
 | `modules_dev/` | 先在這裡開發、還沒放進 ortho_suite 的模組 |
 | `txplan.js` | 治療計畫的小浮層（P 鍵） |
+| `drive.js`、`config.js` | 從 Google Drive 搜尋、打開 `.nolic`；用戶端 ID、資料夾名稱 |
 | `pack.js` | `.nolic` 打包、加密，也決定哪些內容可以放進去。從 ortho_suite 複製來的，**不要直接改** |
 | `tools/` | 本機試用、備份、帶入模組的 Python 程式 |
 
@@ -68,6 +69,21 @@ VTO 的 `open(3)` 會直接打開第 3 步；這裡只開放疊合微調（含�
 
 新模組先在這裡開發：檔案放 `modules_dev/`，在 `modules.js` 的那一項填 `file`、把 `need` 改成檢查需要的資料（回傳 `['English', '中文']`，沒問題就回傳空字串）。
 移到 ortho_suite：檔案放 `suite/web/` 的子資料夾，在 `diagnosis.html` 加一行 `<script src="/web/vto/vto_tool_v5.js">`，把路徑加進 `tools/sync_modules.py` 的 `WANTED`，再執行 `update_modules.bat`，並清掉 `modules.js` 裡的 `file`。
+
+## 從 Google Drive 開報告
+首頁「從 Google Drive 開啟」：登入 Google → 打姓名或病歷號（至少 2 個字）→ 按 Enter → 開啟報告。
+- `.nolic` 從哪裡來：ortho_suite 每次匯出時，會在背景複製一份到那個帳號「我的雲端硬碟」最外層的 `reports` 資料夾。
+- 設定在 `config.js`：用戶端 ID 和 ortho_db 是同一個；資料夾名稱要和 ortho_suite 的 `db_mirror.py`（`DRIVE_REPORTS`）一樣。
+- Google Cloud 的「已授權的 JavaScript 來源」要有 `https://nolicortho.github.io`。在這台電腦用 `start.bat` 試登入，要再加 `http://127.0.0.1:8790`。
+- Drive 的檔名搜尋只比對每個詞的開頭，所以要從姓名或病歷號的第一個字開始打。
+- 簡報時按右上角的放大鏡或「/」，會叫出空白的搜尋框。
+
+改 `drive.js` 時要保留的規則：
+- 權限只能是 `drive.readonly`；通行碼只放在變數裡，不寫進瀏覽器儲存空間或 Cookie。
+- 只找最外層的 `reports`，找不到就停，不可以改成找整個雲端硬碟。
+- 不列檔案、最近紀錄、總數，不可以邊打字邊找。符合的超過 10 份就一份都不顯示。
+- 報告打開、收起面板、登出時，都要清掉搜尋的字和結果。檔案只在記憶體裡，不下載。
+- `index.html` 的 CSP 只放行 Google 登入和讀取檔案的網址，不可以放行上傳的網址。
 
 ## 版本號
 - 版本號在 `app.js` 最上面的 `window.REPORT_VERSION`，首頁最下面和左上角的提示會一起更新。

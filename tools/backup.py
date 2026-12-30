@@ -21,6 +21,8 @@ PUSH_WAIT = 150                                    # 秒；ortho_suite 最多等
 AUTHOR = {"user.name": "Nolicortho", "user.email": "Nolicortho@users.noreply.github.com"}
 # 圖片資料：data: 網址，或直接貼上的 JPG、PNG、WebP 內容（base64 開頭固定是這幾個字）
 PHOTO = re.compile(rb"(data:(image|application)/[\w.+-]+;base64,|/9j/|iVBORw0KGgo|UklGR)[A-Za-z0-9+/=]{2000}")
+# 密鑰、通行碼：Google 的用戶端密鑰、access token、refresh token。用戶端 ID 本來就是公開的，不算
+SECRET = re.compile(rb"GOCSPX-[\w-]{10}|ya29\.[\w-]{20}|1//0[\w-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY")
 LOCK = threading.Lock()
 
 
@@ -48,8 +50,11 @@ def problems():
             bad.append(p + "（檔案太大）")
         else:
             with open(full, "rb") as f:
-                if PHOTO.search(f.read()):
-                    bad.append(p + "（裡面有圖片資料）")
+                data = f.read()
+            if PHOTO.search(data):
+                bad.append(p + "（裡面有圖片資料）")
+            elif SECRET.search(data):
+                bad.append(p + "（裡面有密鑰）")
     return bad
 
 

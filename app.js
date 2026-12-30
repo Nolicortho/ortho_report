@@ -1,7 +1,7 @@
 /* 主程式：讀檔 → 分頁 → 打開各功能。病人資料只放在記憶體裡（變數 current），按「結束」或關掉網頁就清掉。 */
 // 版本號：只改這一行。格式 v年.月.日，同一天再更新就在後面加 .1、.2。
 // 更新時，index.html 和 tools.html 裡的 ?v= 也要一起改，瀏覽器才不會用舊檔。
-window.REPORT_VERSION = 'v2026.12.30';
+window.REPORT_VERSION = 'v2026.12.31';
 
 (function () {
   const $ = id => document.getElementById(id);
@@ -126,7 +126,7 @@ window.REPORT_VERSION = 'v2026.12.30';
     return load(out);
   }
   // 沒開病人時訊息寫在首頁；已經開著病人時跳出來
-  const fail = t => { if (current) return notice(['Not opened', '沒有打開'], t); show('home'); say(t); };
+  const fail = t => { if (ReportCloud.busy) { say(''); return ReportCloud.tell(t, true); } if (current) return notice(['Not opened', '沒有打開'], t); show('home'); say(t); };
 
   function clean(raw) {                              // 只收圖片格式正確的照片
     if (!raw || typeof raw !== 'object' || !raw.images || typeof raw.images !== 'object') return null;
@@ -184,6 +184,7 @@ window.REPORT_VERSION = 'v2026.12.30';
       } else if (current) {                          // 只拖 STL：加到目前這位病人
         Object.assign(current.stl, stl); dropFrame(); go('model');
       } else { current = { data: { images: {}, inputs: {} }, stl }; ReportIntro.play(); start('model'); }
+      return true;
     } catch (e) { console.error(e); fail(['Could not open this file: ' + e.message, '打不開這個檔案：' + e.message]); }
   }
 
@@ -197,6 +198,7 @@ window.REPORT_VERSION = 'v2026.12.30';
     PhotoViewer.mount($('photos'), current.data);
     TxPlan.use(current.data);
     go(first);
+    ReportCloud.lock();                              // 雲端搜尋的字和結果立刻清掉、收起來
   }
   function go(id) {
     const m = MODS.find(x => x.id === id);
@@ -226,6 +228,13 @@ window.REPORT_VERSION = 'v2026.12.30';
     document.body.classList.remove('open');
     ['btnTx', 'btnAdd', 'btnPack', 'btnEnd', 'tabs'].forEach(x => { $(x).hidden = true; });
     $('file').value = ''; say(''); show('home');
+    ReportCloud.refresh();
+  }
+  function clear() {                                 // 登出並清除畫面：病人、暫存密碼都清掉，還在讀的檔案也不要了
+    loading++;
+    end();
+    savedPass.set('');
+    if (document.fullscreenElement) document.exitFullscreen();
   }
 
   // ---------- 打包 ----------
@@ -294,7 +303,7 @@ window.REPORT_VERSION = 'v2026.12.30';
 
   // 分析工具框（tools_host.js）會來拿這些
   window.REPORT = {
-    get current() { return current; }, dropZone, notice,
+    get current() { return current; }, dropZone, notice, load, clear,
     ready: () => { const m = MODS.find(x => x.id === tab); if (current && frame && m && m.global) frame.contentWindow.ReportHost.open(m); },
   };
   // 版本號：首頁最下面的小字；滑鼠停在左上角的 logo、品牌名稱也看得到

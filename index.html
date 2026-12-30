@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<!-- 只允許連回這個網站自己：瀏覽器會擋下把病人資料送到其他網站的連線 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- 只允許連到這個網站自己，和 Google 登入、讀取雲端硬碟（不含上傳的網址）。瀏覽器會擋下把病人資料送到其他地方的連線。
+     oauth2.googleapis.com/revoke 是登出時讓通行碼失效用的 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; connect-src 'self' data: blob: https://accounts.google.com https://www.googleapis.com/drive/v3/files https://www.googleapis.com/drive/v3/files/ https://oauth2.googleapis.com/revoke; frame-src 'self' https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title data-en="Orthodontic Report" data-zh="矯正報告">Orthodontic Report</title>
-<link rel="stylesheet" href="app.css?v=2026.12.30">
+<link rel="stylesheet" href="app.css?v=2026.12.31">
 </head>
 <body>
 <!-- 文字有兩份：data-en 是英文、data-zh 是中文，由 i18n.js 切換 -->
@@ -23,6 +24,8 @@
   <button id="btnPack" class="quiet" data-en="Pack" data-zh="打包檔案" data-en-title="Save this patient’s photos, analysis and models as one encrypted file for OneDrive" data-zh-title="把這位病人的 JSON 和口掃模型合併成一個檔案，放 OneDrive 用">Pack</button>
   <button id="btnFull" class="quiet" data-en="Fullscreen" data-zh="全螢幕">Fullscreen</button>
   <button id="btnEnd" class="quiet" data-en="Close Case" data-zh="結束" data-en-title="Close this patient and clear the data from memory" data-zh-title="關閉這位病人，清掉畫面和記憶體裡的資料">Close Case</button>
+  <button id="btnFind" class="quiet" hidden aria-label="Find another report" data-en-title="Find another report in Google Drive (/)" data-zh-title="從 Google Drive 找另一份報告（/）" data-en-aria-label="Find another report" data-zh-aria-label="找另一份報告"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+  <button id="btnOut" class="quiet" hidden data-en-title="Sign out of Google, close this patient and clear everything from memory" data-zh-title="登出 Google、關閉病人，清掉記憶體裡的所有資料" data-en-aria-label="Sign out and clear" data-zh-aria-label="登出並清除畫面"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg><span data-en="Sign Out &amp; Clear" data-zh="登出並清除畫面">Sign Out &amp; Clear</span></button>
   <button id="btnLang" class="quiet" data-en="中文" data-zh="EN" data-en-title="切換成中文" data-zh-title="Switch to English">中文</button>
 </header>
 
@@ -39,6 +42,7 @@
         <li data-en="Whole patient folder" data-zh="整個病人資料夾">Whole patient folder</li>
       </ul>
       <button id="pick" class="primary" data-en="Select Files" data-zh="選擇檔案">Select Files</button>
+      <button id="btnDrive" data-en="Open from Google Drive" data-zh="從 Google Drive 開啟">Open from Google Drive</button>
       <input id="file" type="file" multiple accept=".json,.stl,.nolic" hidden>
       <p id="msg" role="status"></p>
     </div>
@@ -52,15 +56,33 @@
 
 <aside id="txPlan" hidden data-en-aria-label="Treatment plan" data-zh-aria-label="治療計畫"></aside>
 
+<!-- 從 Google Drive 開報告（drive.js）。搜尋框不可以有自動完成、不可以自動列出任何檔案 -->
+<dialog id="cloud" data-en-aria-label="Open from Google Drive" data-zh-aria-label="從 Google Drive 開啟">
+  <div class="cloud-head"><h2 data-en="Open from Google Drive" data-zh="從 Google Drive 開啟">Open from Google Drive</h2><button id="cloudShut" type="button" class="quiet" data-en-title="Close (Esc)" data-zh-title="關閉（Esc）" data-en-aria-label="Close" data-zh-aria-label="關閉">×</button></div>
+  <div id="cloudLogin">
+    <p data-en="Read-only. The sign-in is kept in memory only and disappears when this page is closed or reloaded." data-zh="只有讀取權限。登入資訊只放在記憶體裡，關閉或重新整理網頁就會消失。">Read-only. The sign-in is kept in memory only and disappears when this page is closed or reloaded.</p>
+    <button id="cloudIn" type="button" class="primary" data-en="Sign in with Google" data-zh="使用 Google 登入">Sign in with Google</button>
+  </div>
+  <form id="cloudForm" hidden autocomplete="off">
+    <input id="cloudQ" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" data-en-placeholder="Patient name or chart number" data-zh-placeholder="病人姓名或病歷號" data-en-aria-label="Patient name or chart number" data-zh-aria-label="病人姓名或病歷號">
+    <button type="submit" class="primary" data-en="Search" data-zh="搜尋">Search</button>
+  </form>
+  <p id="cloudMsg" role="status"></p>
+  <ul id="cloudList"></ul>
+  <button id="cloudOut" type="button" class="quiet" hidden data-en="Sign Out &amp; Clear" data-zh="登出並清除畫面" data-en-title="Sign out of Google, close this patient and clear everything from memory" data-zh-title="登出 Google、關閉病人，清掉記憶體裡的所有資料">Sign Out &amp; Clear</button>
+</dialog>
+
 <dialog id="dlg"></dialog>
-<script src="i18n.js?v=2026.12.30"></script>
-<script src="intro.js?v=2026.12.30"></script>
-<script src="modules.js?v=2026.12.30"></script>
+<script src="i18n.js?v=2026.12.31"></script>
+<script src="intro.js?v=2026.12.31"></script>
+<script src="modules.js?v=2026.12.31"></script>
 <script src="shared/manifest.js"></script>
-<script src="pack.js?v=2026.12.30"></script>
-<script src="xray.js?v=2026.12.30"></script>
-<script src="photos.js?v=2026.12.30"></script>
-<script src="txplan.js?v=2026.12.30"></script>
-<script src="app.js?v=2026.12.30"></script>
+<script src="pack.js?v=2026.12.31"></script>
+<script src="xray.js?v=2026.12.31"></script>
+<script src="photos.js?v=2026.12.31"></script>
+<script src="txplan.js?v=2026.12.31"></script>
+<script src="config.js?v=2026.12.31"></script>
+<script src="drive.js?v=2026.12.31"></script>
+<script src="app.js?v=2026.12.31"></script>
 </body>
 </html>

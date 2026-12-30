@@ -2,7 +2,7 @@
    文字寫在元素的 data-en／data-zh 上，切換時整頁重新套一次，所以開著的病人、縮放、畫的線都不會動。
    瀏覽器只記住選了哪個語言（reportLang），沒有病人資料。 */
 (function () {
-  const KEY = 'reportLang', ATTRS = ['title', 'aria-label', 'alt'], subs = [];
+  const KEY = 'reportLang', ATTRS = ['title', 'aria-label', 'alt', 'placeholder'], subs = [];
   let lang = 'en';
   try { if (localStorage.getItem(KEY) === 'zh') lang = 'zh'; } catch (e) { /* 瀏覽器不給存就用英文 */ }
 
