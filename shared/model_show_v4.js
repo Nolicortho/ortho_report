@@ -359,16 +359,34 @@
     const even = ring.map((_, i) => { let s = 0; for (let k = -3; k <= 3; k++) s += ring[(i + k + 48) % 48]; return s / 7; });
     return { top, ring: even.map((r, i) => { const t = i / 48 * Math.PI * 2; return [center[0] + Math.cos(t) * r, center[1] + Math.sin(t) * r]; }) };
   }
+  // 牙弓自己的座標。口掃檔的 x、y 軸常常和牙弓差 30～50 度，所以裝置都用這裡的 ax、ay 來畫，不直接用模型的 x、y。
+  // ax：右側臼齒 → 左側臼齒；ay：和 ax 垂直，永遠朝門牙；yaw：牙弓轉了幾度（弧度）
+  function archFrame(S, right, left) {
+    let ax = unit2(minus(left.slice(0, 2), right.slice(0, 2))), ay = [-ax[1], ax[0]];
+    const back = mix(right, left, .5), found = [[11, 21], [12, 22], [13, 23], [31, 41], [32, 42], [33, 43]].map(p => p.map(n => center(S, n))).find(p => p[0] && p[1]);
+    const front = found ? mix(found[0], found[1], .5) : S.heart;                             // 沒有門牙時，用所有牙齒的中心
+    if ((front[0] - back[0]) * ay[0] + (front[1] - back[1]) * ay[1] < 0) {
+      ax = [-ax[0], -ax[1]];
+      ay = [-ay[0], -ay[1]];
+    }
+    return {
+      ax, ay, back,
+      yaw: Math.atan2(ax[1], ax[0]),
+      pt: (o, u, v) => [o[0] + ax[0] * u + ay[0] * v, o[1] + ax[1] * u + ay[1] * v],         // 從 o 往旁邊 u mm、往前 v mm
+      side: p => ((p[0] - back[0]) * ax[0] + (p[1] - back[1]) * ax[1] < 0 ? -1 : 1),         // 這一點在 ax 的哪一邊
+      forward: d => (d[0] * ay[0] + d[1] * ay[1] < 0 ? [-d[0], -d[1]] : d),                  // 讓方向 d 朝前
+    };
+  }
   // 病人的一顆臼齒 → band 的位置。at 是牙冠中心附近的點；方向和寬度參考最近的牙
   function molar(S, at) {
     const list = Object.values(S.teeth).map(t => ({ c: mix(t.m, t.d, .5), along: unit2(minus(t.d, t.m)), width: long2(minus(t.d, t.m)) }));
     const t = list.sort((a, b) => long2(minus(a.c, at)) - long2(minus(b.c, at)))[0] || { along: [0, 1], width: 10 };
-    const c = crown(S, at, t.along, Math.max(6, Math.min(12, t.width))), inward = [-Math.sign(at[0] - S.mid) || 1, 0];
-    const across = unit2([-t.along[1], t.along[0]]), lingual = across[0] * inward[0] < 0 ? [-across[0], -across[1]] : across;
+    const c = crown(S, at, t.along, Math.max(6, Math.min(12, t.width))), inward = minus(S.heart, at);
+    const across = unit2([-t.along[1], t.along[0]]), lingual = across[0] * inward[0] + across[1] * inward[1] < 0 ? [-across[0], -across[1]] : across;
     // 舌側面的中央
     const wall = c.ring.reduce((a, b) => ((b[0] - at[0]) * lingual[0] + (b[1] - at[1]) * lingual[1] > (a[0] - at[0]) * lingual[0] + (a[1] - at[1]) * lingual[1] ? b : a));
     const r = (wall[0] - at[0]) * lingual[0] + (wall[1] - at[1]) * lingual[1];
-    return { ...c, lingual, hook: [at[0] + lingual[0] * (r + .3), at[1] + lingual[1] * (r + .3), c.top - 3.4], front: t.along[1] < 0 ? [-t.along[0], -t.along[1]] : t.along };
+    return { ...c, lingual, hook: [at[0] + lingual[0] * (r + .3), at[1] + lingual[1] * (r + .3), c.top - 3.4], front: t.along[0] * inward[0] + t.along[1] * inward[1] < 0 ? [-t.along[0], -t.along[1]] : t.along };
   }
   const center = (S, n) => { const t = S.teeth[n]; return t && mix(t.m, t.d, .5); };
   // 牙冠中心：接觸點連線的中點，再往頰舌方向移到牙冠中央
@@ -424,9 +442,9 @@
       icon: '<path d="M2 7h5v9H2zM17 7h5v9h-5z"/><path d="M7 12Q9 7 11 8Q8 16 12 16T13 8Q15 7 17 12" fill="none" stroke="#20262d" stroke-width="3.4"/><path d="M7 12Q9 7 11 8Q8 16 12 16T13 8Q15 7 17 12" fill="none" stroke="#d5dbe2" stroke-width="1.8"/>',
       start: (S, a, b) => mix(a, b, .5),
       make(S, R, L, mid, size) {
-        const x = Math.sign(L.hook[0] - R.hook[0]), h = floor(S, ...mid, 1.6), gap = 1.6;
+        const F = archFrame(S, R.hook, L.hook), x = F.side(L.hook), h = floor(S, ...mid, 1.6), gap = 1.6;
         // 中間的 omega loop：往前彎
-        const loop = [[-1.5, 0], [-1.9, 1.6], [-3, 3.6], [-2.6, 5.8], [0, 6.9], [2.6, 5.8], [3, 3.6], [1.9, 1.6], [1.5, 0]].map(([u, v]) => [mid[0] + u * x, mid[1] + v]);
+        const loop = [[-1.5, 0], [-1.9, 1.6], [-3, 3.6], [-2.6, 5.8], [0, 6.9], [2.6, 5.8], [3, 3.6], [1.9, 1.6], [1.5, 0]].map(([u, v]) => F.pt(mid, u * x, v));
         const bend = loop.map(p => [...p, Math.max(h, floor(S, ...p, 1.2, 1))]);
         const list = [...follow(S, R.hook, bend[0], gap), ...bend.slice(1, -1), ...follow(S, bend[8], L.hook, gap)];
         return pipe(S, list, .62 * size);
@@ -437,19 +455,22 @@
       icon: '<path d="M2 13h5v8H2zM17 13h5v8h-5z"/><path d="M5 14Q6 8 11 7M19 14Q18 8 13 7" fill="none" stroke="#20262d" stroke-width="3.2"/><path d="M5 14Q6 8 11 7M19 14Q18 8 13 7" fill="none" stroke="#d5dbe2" stroke-width="1.7"/><ellipse cx="12" cy="6.5" rx="5.5" ry="3.8" fill="#e88f9c"/>',
       start(S, a, b) {
         const c = [13, 23].map(n => S.teeth[n] && S.teeth[n].d);
-        return c[0] && c[1] ? mix(c[0], c[1], .5) : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 17];
+        return c[0] && c[1] ? mix(c[0], c[1], .5) : archFrame(S, a, b).pt(mix(a, b, .5), 0, 17);
       },
       make(S, R, L, mid, size) {
-        const rx = 7.5 * size, ry = 5 * size, thick = 2.2, N = 36, rows = [];
+        const F = archFrame(S, R.hook, L.hook), rx = 7.5 * size, ry = 5 * size, thick = 2.2, N = 36, rows = [];
         const lay = (r, up) => {
-          const list = Array.from({ length: N }, (_, i) => { const t = i / N * Math.PI * 2, x = mid[0] + Math.cos(t) * rx * r, y = mid[1] + Math.sin(t) * ry * r; return [x, y, floor(S, x, y, up, 1)]; });
+          const list = Array.from({ length: N }, (_, i) => { const t = i / N * Math.PI * 2, [x, y] = F.pt(mid, Math.cos(t) * rx * r, Math.sin(t) * ry * r); return [x, y, floor(S, x, y, up, 1)]; });
           return list.map((p, i) => { let h = 0; for (let k = -3; k <= 3; k++) h += list[(i + k + N) % N][2] / 7; return [p[0], p[1], h]; });      // 皺襞的小起伏磨平
         };
         [.35, .65, .85, .97].forEach(r => rows.push(lay(r, .4 + thick * Math.sqrt(1 - r * r))));
         const peak = rows[0].reduce((s, p) => s + p[2] / N, 0) + .15;
         rows.unshift(...[.01, .18].map((r, i) => rows[0].map(p => [mid[0] + (p[0] - mid[0]) * r / .35, mid[1] + (p[1] - mid[1]) * r / .35, i ? (peak + p[2]) / 2 : peak])));
         rows.push(lay(1, .3), lay(.9, -.3));
-        const wire = m => { const s = Math.sign(m.hook[0] - mid[0]), end = [mid[0] + s * rx * .55, mid[1] - ry * .3]; return pipe(S, follow(S, m.hook, [...end, floor(S, ...end, 1.2)], 1.4, [s * 1.5, 1.5]), .55 * size); };
+        const wire = m => {
+          const s = F.side(m.hook), end = F.pt(mid, s * rx * .55, -ry * .3), bow = F.pt([0, 0], s * 1.5, 1.5);
+          return pipe(S, follow(S, m.hook, [...end, floor(S, ...end, 1.2)], 1.4, bow), .55 * size);
+        };
         return [...wire(R), ...wire(L), [sheet(S, rows), PINK, 0x222222]];
       },
     },
@@ -459,13 +480,17 @@
       start: (S, a, b) => mix(a, b, .5),
       make(S, R, L, mid, size) {
         // 主體是平的：前後各量一次黏膜高度，決定傾斜和離黏膜多高
-        const w = 5.2 * size, d = 5.6 * size, spots = [[-w, d], [w, d], [-w, -d], [w, -d], [0, 0], [0, d], [0, -d]];
-        const under = spots.map(([x, y]) => floor(S, mid[0] + x, mid[1] + y, 0, 1)), fore = Math.max(under[0], under[1], under[5]), back = Math.max(under[2], under[3], under[6]);
+        const F = archFrame(S, R.hook, L.hook), w = 5.2 * size, d = 5.6 * size, spots = [[-w, d], [w, d], [-w, -d], [w, -d], [0, 0], [0, d], [0, -d]];
+        const under = spots.map(([x, y]) => floor(S, ...F.pt(mid, x, y), 0, 1)), fore = Math.max(under[0], under[1], under[5]), back = Math.max(under[2], under[3], under[6]);
         const tilt = Math.max(-.5, Math.min(.5, (fore - back) / (2 * d))), base = Math.max(...spots.map(([, y], i) => under[i] - tilt * y)) + 1;
-        const to = (x, y, z = 0) => [mid[0] + x, mid[1] + y, base + tilt * y + z], turn = Math.atan(tilt), out = [];
+        const to = (x, y, z = 0) => [...F.pt(mid, x, y), base + tilt * y + z], turn = Math.atan(tilt), out = [];
         const put = (g, c, x, y, z) => {                // z：離主體底面多高
           if (S.up < 0) g.rotateY(Math.PI);
-          g.rotateX(turn * S.up); const p = to(x, y, z); g.translate(p[0], p[1], p[2] * S.up); out.push([g, c, 0x0c0c0c]);
+          g.rotateX(turn * S.up);
+          g.rotateZ(F.yaw);                             // 跟著牙弓轉
+          const p = to(x, y, z);
+          g.translate(p[0], p[1], p[2] * S.up);
+          out.push([g, c, 0x0c0c0c]);
         };
         const k = size;
         [-1, 1].forEach(s => put(block(4 * k, 11 * k, 3 * k), METAL, s * 2.5 * k, 0, 1.5 * k));                             // 左右兩半
@@ -478,9 +503,9 @@
           put(block(1.3 * k, .35 * k, .2), 0x5c6773, x, y, 3.05 * k);
         });
         [R, L].forEach(m => {                           // 每側兩支臂連到 band
-          const s = Math.sign(m.hook[0] - mid[0]);
-          [1, -1].forEach(f => {
-            const a = to(s * 4.3 * k, f * 2.6 * k, 1.5 * k), goal = [m.hook[0] + m.front[0] * f * 2.4, m.hook[1] + m.front[1] * f * 2.4];
+          const s = F.side(m.hook), fore = F.forward(m.front);
+          [1, -1].forEach(f => {                        // 1：前臂接 band 的近心，-1：後臂接 band 的遠心
+            const a = to(s * 4.3 * k, f * 2.6 * k, 1.5 * k), goal = [m.hook[0] + fore[0] * f * 2.4, m.hook[1] + fore[1] * f * 2.4];
             const e = [...m.ring.reduce((p, q) => (long2(minus(q, goal)) < long2(minus(p, goal)) ? q : p)), m.hook[2]];       // 接在 band 上最近的地方
             out.push(...pipe(S, follow(S, a, e, 1.4), .75 * k));
           });
@@ -491,7 +516,7 @@
     lha: {
       name: 'LHA', tip: 'Lingual holding arch：下顎舌側弧線，保持大臼齒的位置', arch: 'lower',
       icon: '<path d="M2 13h5v8H2zM17 13h5v8h-5z"/><path d="M6 16Q5 4 12 4t6 12" fill="none" stroke="#20262d" stroke-width="3.6"/><path d="M6 16Q5 4 12 4t6 12" fill="none" stroke="#d5dbe2" stroke-width="2"/>',
-      start(S, a, b) { const c = [31, 41].map(n => lingualOf(S, n, .5)); return c[0] && c[1] ? mix(c[0], c[1], .5).slice(0, 2) : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 26]; },
+      start(S, a, b) { const c = [31, 41].map(n => lingualOf(S, n, .5)); return c[0] && c[1] ? mix(c[0], c[1], .5).slice(0, 2) : archFrame(S, a, b).pt(mix(a, b, .5), 0, 26); },
       make(S, R, L, mid, size) {
         const auto = SPANS.lha.start(S, R.hook, L.hook), move = minus(mid, auto);                                          // 醫師把前面拖了多少
         const side = list => list.map(([n, out, share]) => { const p = lingualOf(S, n, out); return p && [p[0] + move[0] * share, p[1] + move[1] * share, p[2]]; });
@@ -514,10 +539,9 @@
     while (r < 8 && S.get(c[0] + back[0] * r, c[1] + back[1] * r) > top - 4.5) r += .25;
     return [c[0] + back[0] * (r + out), c[1] + back[1] * (r + out), top - 4.5];
   }
-  function readArch(arch) {                             // 高度圖＋中線的位置
+  function readArch(arch) {                             // 高度圖＋所有牙齒的中心
     const S = surface(arch), list = Object.keys(S.teeth).map(n => center(S, n));
     S.heart = list.length ? list.reduce((s, p) => [s[0] + p[0] / list.length, s[1] + p[1] / list.length], [0, 0]) : [0, 0];
-    S.mid = S.heart[0];
     return S;
   }
   function addSpan(type) {                              // 自動放在那一顎；沒有找到大臼齒就回傳 null
@@ -697,42 +721,90 @@
   }
 
   // ---------- 半透明牙齒：示範牙齒要移到哪裡 ----------
-  // 形狀的座標：x＝近遠心、y＝往咬合面、z＝往頰側；y＝0 是牙冠和牙根的交界；單位 mm
-  const GHOST = { color: 0x38bdf8, glow: 0x0c4a6e, edge: 0x0369a1, chosen: 0xffd34d };
+  // 形狀的座標：x＝近心（＋）遠心（－）、y＝往咬合面、z＝往頰側（唇側）；y＝0 是牙冠和牙根的交界；單位 mm
+  const ADULT = { color: 0x38bdf8, glow: 0x0c4a6e, edge: 0x0369a1, solid: .48, buried: .2 };                         // 恆牙：清透的藍
+  const MILK = { color: 0xf4c98e, glow: 0xd9822b, edge: 0xb45309, solid: .68, buried: .32 };                          // 乳牙：蜂蜜色
+  // solid：在模型前面時多不透明；buried：埋在模型裡時。模型是米白色，乳牙要濃一點才看得清楚
+  const CHOSEN = 0xffd34d;
   const THROUGH = 12;                                   // 埋在模型裡 12 mm 以內還看得到、點得到
-  const ROUND = 40;                                     // 一圈幾個點
-  const bump = (x, z, cx, cz, wide) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (wide * wide));
-  const ghostIcon = d => `<g fill="rgba(56,189,248,.35)" stroke="#7dd3fc" stroke-width="1.5">${d}</g>`;
-  // crown：[高度, 半寬, 半厚, 前後偏移] 由牙頸到咬合面；top：咬合面的起伏；square：越大越方；roots：[x, z, 半寬, 半厚, 長度, 往外斜]
+  const ROUND = 56;                                     // 一圈幾個點
+  const hill = (x, wide) => Math.exp(-(x * x) / (wide * wide));                              // 一維的圓丘
+  const bump = (x, z, cx, cz, wide) => hill(x - cx, wide) * hill(z - cz, wide);
+  const toothIcon = (fill, line) => d => `<g fill="${fill}" stroke="${line}" stroke-width="1.4">${d}</g>`;
+  const ghostIcon = toothIcon('rgba(56,189,248,.35)', '#7dd3fc'), milkIcon = toothIcon('rgba(244,201,142,.5)', '#f0a94e');
+  // crown：由牙頸到切緣／咬合面，每一排是 [高度, 近遠心半寬, 唇頰面的 z, 舌顎面的 z, 往近心偏多少（可省略）]
+  // carve(x, y, k)：唇舌面的起伏；k 由唇側 1 到舌側 -1，回傳 z 要加多少
+  // top(x, z)：咬合面的起伏；square：越大越方；middle：牙冠中央的高度
+  // slope：從邊緣往中間升高的範圍（0～1），犬齒大一點才會是一個尖
+  // roots：[x, z, 半寬, 半厚, 長度, 往外斜, 根尖往內彎]
   const TEETH = {
     tooth_inc: {
-      name: '門牙', tip: '半透明門牙：示範牙齒要移到哪裡', middle: 5.2, square: 2.5,
-      icon: ghostIcon('<path d="M8 11Q8.6 3 12 2q3.4 1 4 9z"/><path d="M7.5 11h9q1.5 6 .8 10.5H6.7Q6 17 7.5 11z"/>'),
-      crown: [[0, 3.1, 3.1, 0], [1.5, 3.4, 3.3, .1], [4, 3.9, 2.6, .5], [7, 4.25, 1.7, .9], [9.3, 4.2, 1, 1.1], [10.1, 4, .7, 1.15]],
-      top: () => .4,
-      roots: () => [[0, 0, 3.1, 3.1, 11, 0]],
+      name: '門牙', tip: '半透明門牙：示範牙齒要移到哪裡', middle: 5.2, square: 2.5, look: ADULT,
+      icon: ghostIcon('<path d="M8.4 11Q9.2 3 12 1.8 14.8 3 15.6 11z"/><path d="M8.4 11Q12 9.2 15.6 11 16 15 17.6 21.2H6.4Q8 15 8.4 11z"/>'),
+      // 唇面微凸；舌面下方是舌隆突，中間往內凹；切緣薄而平直
+      crown: [[0, 3.05, 3.2, -3.2], [1.4, 3.35, 3.55, -3.45], [2.8, 3.6, 3.6, -2.7], [4.5, 3.85, 3.45, -1.2], [6.5, 4.1, 3.05, .1], [8.5, 4.28, 2.5, .85], [9.9, 4.25, 2.05, 1.1], [10.4, 4.1, 1.85, 1.2]],
+      carve: (x, y, k) => (k < 0 ? 1.0 * hill(x, 2.3) * hill(y - 5.6, 2.4) : -.14 * hill(Math.abs(x) - 1.35, .55) * Math.min(1, Math.max(0, (y - 5) / 3))),
+      top: x => .12 - .45 * Math.max(0, (-x - 2.6) / 1.5) ** 2,                              // 遠心的切角比較圓
+      roots: () => [[0, 0, 3.05, 3.2, 13, 0, .5]],
     },
     tooth_can: {
-      name: '犬齒', tip: '半透明犬齒：示範牙齒要移到哪裡', middle: 5, square: 2.2,
-      icon: ghostIcon('<path d="M8.2 11Q9 2.5 12 1.5q3 1 3.8 9.5z"/><path d="M8 11h8q2 3.5 1.2 6L12 22.5 6.8 17Q6 14.5 8 11z"/>'),
-      crown: [[0, 2.9, 3.4, 0], [1.5, 3.2, 3.6, .1], [4, 3.7, 3, .4], [6.5, 3.9, 2.2, .7], [7.8, 3.5, 1.6, .8]],
-      top: x => 2.7 * (1 - Math.min(1, Math.abs(x) / 3.5)) ** .9,
-      roots: () => [[0, 0, 2.9, 3.4, 14, 0]],
+      name: '犬齒', tip: '半透明犬齒：示範牙齒要移到哪裡', middle: 5, square: 2.15, slope: .8, look: ADULT,
+      icon: ghostIcon('<path d="M8.2 10.5Q9 2.5 12 1 15 2.5 15.8 10.5z"/><path d="M8.2 10.5Q12 8.8 15.8 10.5 16 13 17.6 16.6L12.6 23 6.4 17.4Q8 13 8.2 10.5z"/>'),
+      // 唇面中央一條縱向的脊；近心斜邊短、遠心斜邊長
+      crown: [[0, 2.8, 3.7, -3.7, 0], [1.4, 3.15, 4.1, -4, 0], [3, 3.5, 4.15, -3.2, 0], [5, 3.8, 3.8, -1.9, 0], [6.7, 3.8, 3.2, -.7, 0], [8, 2.7, 2.6, .1, .2], [9.3, 1.35, 1.95, .55, .45]],
+      carve: (x, y, k) => (k < 0 ? -.35 * hill(x, .9) + .75 * (hill(x - 1.7, 1) + hill(x + 1.7, 1)) * hill(y - 4.6, 2) : .5 * hill(x, 1.1) * Math.min(1, y / 2) - .2),
+      top: () => .75,
+      roots: () => [[0, 0, 2.8, 3.7, 16.5, 0, .9]],
     },
     tooth_pre: {
-      name: '小臼齒', tip: '半透明小臼齒：示範牙齒要移到哪裡', middle: 4.2, square: 2.4,
-      icon: ghostIcon('<path d="M8 12Q9 3.5 12 2.5q3 1 4 9.5z"/><path d="M7.8 12h8.4q2 3.5 1.3 8.5-2.5 1.5-4 0L12 19l-1.5 1.5q-1.5 1.5-4 0Q5.8 15.5 7.8 12z"/>'),
-      crown: [[0, 2.5, 3.5, 0], [1.5, 2.9, 3.9, 0], [3.5, 3.4, 4.1, 0], [5.5, 3.5, 3.8, 0], [6.7, 3.1, 3.2, 0]],
-      top: (x, z) => 1.8 * bump(x, z, 0, 2.1, 1.7) + 1.2 * bump(x, z, 0, -2.1, 1.7) - .3,
-      roots: () => [[0, 0, 2.5, 3.5, 11, 0]],
+      name: '小臼齒', tip: '半透明小臼齒：示範牙齒要移到哪裡', middle: 4.2, square: 2.3, look: ADULT,
+      icon: ghostIcon('<path d="M8 11.5Q9 3 12 2 15 3 16 11.5z"/><path d="M8 11.5Q12 10 16 11.5 18.4 14.5 17.6 18.6L15.2 21.4 12 18.8 8.9 20.6 6.4 18.4Q5.6 14.5 8 11.5z"/>'),
+      // 頰尖高、舌尖低，中間一條近遠心方向的溝
+      crown: [[0, 2.45, 3.7, -3.7], [1.3, 2.85, 4.25, -4.05], [3, 3.35, 4.5, -4.35], [4.8, 3.55, 4.2, -4.2], [6.2, 3.35, 3.7, -3.75], [6.8, 3.1, 3.35, -3.4]],
+      carve: (x, y, k) => (k > 0 ? .3 * hill(x, 1.1) * Math.min(1, y / 2) : 0),
+      top: (x, z) => 2.5 * hill(x, 2.3) * hill(z - 2, 1.45) + 1.7 * hill(x + .3, 2.1) * hill(z + 2, 1.4) + .55 * hill(Math.abs(x) - 2.5, .6) * hill(z, 1.8) - .55 * hill(z + .15, .42) * hill(x, 2),
+      roots: () => [[0, 0, 2.45, 3.7, 13, 0, .8]],
     },
     tooth_mol: {
-      name: '大臼齒', tip: '半透明大臼齒：示範牙齒要移到哪裡', middle: 3.9, square: 3.2,
-      icon: ghostIcon('<path d="M4.5 12Q4 5 6.5 2.5 9.5 5 10.5 10h3q1-5 4-7.5Q20 5 19.5 12z"/><path d="M4.5 12h15q2 4 .8 8.5-2.3 1.8-4.6 0L12 19l-3.7 1.5q-2.3 1.8-4.6 0Q2.5 16 4.5 12z"/>'),
-      crown: [[-4.5, 1.5, 2, 0], [-3, 3.2, 3.2, 0], [-1, 4.1, 4.1, 0], [.3, 4.4, 4.4, 0], [1.5, 4.8, 4.8, 0], [3.3, 5.25, 5, 0], [5, 5.2, 4.7, 0], [6.2, 4.7, 4.1, 0]],
-      top: (x, z) => [[2.5, 2.3], [-2.5, 2.3], [2.5, -2.2], [-2.5, -2.2]].reduce((h, c) => h + 1.9 * bump(x, z, ...c, 1.7), 0) - .3,
+      name: '大臼齒', tip: '半透明大臼齒：示範牙齒要移到哪裡', middle: 3.9, square: 3, look: ADULT,
+      icon: ghostIcon('<path d="M4.6 11.5Q3.6 5 5.6 1.8 9 4.5 10.6 9.5 12 10.4 13.4 9.5 15 4.5 18.4 1.8 20.4 5 19.4 11.5z"/><path d="M4.6 11.5Q12 9.8 19.4 11.5 22 15 20.6 19.4L17.2 21.8 12 19.2 6.8 21.8 3.4 19.4Q2 15 4.6 11.5z"/>'),
+      crown: [[-4.2, 1.6, 1.8, -1.8], [-3, 3.3, 3.3, -3.3], [-1.2, 4.25, 4.45, -4.45], [0, 4.5, 4.75, -4.7], [1.4, 4.9, 5.4, -5.1], [3.2, 5.35, 5.5, -5.45], [4.8, 5.35, 5.05, -5.2], [6, 5, 4.5, -4.65], [6.4, 4.8, 4.25, -4.4]],
+      // 頰面、舌面中間各有一條淺溝
+      carve: (x, y, k) => -k * .45 * hill(x - .2, .8) * Math.min(1, Math.max(0, (y - 1.5) / 3)) * (Math.abs(k) > .5 ? 1 : 0),
+      // 四個牙尖，中間是窩，十字形的溝把牙尖分開
+      top: (x, z) => 2.3 * bump(x, z, 2.5, 2.55, 1.6) + 2.1 * bump(x, z, -2.5, 2.5, 1.55) + 2.1 * bump(x, z, 2.4, -2.6, 1.7) + 1.8 * bump(x, z, -2.5, -2.6, 1.5)
+        + .5 * hill(Math.abs(x) - 4.2, .7) * hill(z, 2.4) - .55 * hill(z, .45) * hill(x, 3) - .5 * hill(x - .1, .45) * hill(z, 3.6),
       // 上顎三根（頰側兩根、顎側一根），下顎兩根（近心、遠心）
-      roots: upper => (upper ? [[2.3, 1.8, 1.7, 1.8, 10, .12], [-2.3, 1.8, 1.7, 1.8, 10, .12], [0, -1.9, 2.1, 1.8, 11, .16]] : [[2.2, 0, 1.8, 3.3, 11, .1], [-2.2, 0, 1.8, 3.3, 11, .1]]),
+      roots: upper => (upper
+        ? [[2.4, 2.2, 1.75, 2, 12, .14, 1.5], [-2.4, 2.2, 1.65, 1.8, 11.5, .16, 1.2], [0, -2.1, 2.3, 2, 13, .22, 1.4]]
+        : [[2.35, 0, 1.75, 3.6, 13, .12, 1.6], [-2.35, 0, 1.75, 3.4, 12.5, .12, .6]]),
+    },
+    tooth_p_inc: {
+      name: '乳門齒', tip: '半透明乳門齒：乳牙比恆牙小、短、圓', middle: 3, square: 2.4, look: MILK,
+      icon: milkIcon('<path d="M9.4 12Q10 6 12 5 14 6 14.6 12z"/><path d="M9.4 12Q12 11.2 14.6 12 17 14.5 16.6 19.6 12 20.8 7.4 19.6 7 14.5 9.4 12z"/>'),
+      crown: [[0, 2.05, 2.05, -2.05], [.9, 2.75, 2.75, -2.65], [2.2, 3.1, 2.75, -2.2], [3.6, 3.25, 2.4, -1], [5, 3.2, 1.9, -.15], [5.8, 2.95, 1.55, .15]],
+      carve: (x, y, k) => (k < 0 ? .45 * hill(x, 1.7) * hill(y - 3.3, 1.4) : 0),
+      top: x => .25 - .05 * x * x,
+      roots: () => [[0, 0, 2.05, 2.05, 8.5, 0, .4]],
+    },
+    tooth_p_can: {
+      name: '乳犬齒', tip: '半透明乳犬齒：乳牙比恆牙小、短、圓', middle: 3.4, square: 2.1, slope: .8, look: MILK,
+      icon: milkIcon('<path d="M9.2 11Q10 4.5 12 3.4 14 4.5 14.8 11z"/><path d="M9.2 11Q12 10.2 14.8 11 17.4 13.6 16.8 17L12.4 21 7.2 17.4Q6.6 13.6 9.2 11z"/>'),
+      crown: [[0, 2.15, 2.35, -2.35, 0], [1, 2.95, 3.05, -2.95, 0], [2.4, 3.35, 3.05, -2.5, 0], [3.9, 3.4, 2.6, -1.4, 0], [5, 2.55, 2.05, -.5, .15], [6, 1.3, 1.5, 0, .3]],
+      carve: (x, y, k) => (k > 0 ? .3 * hill(x, 1) * Math.min(1, y / 2) : 0),
+      top: () => .55,
+      roots: () => [[0, 0, 2.15, 2.35, 10.5, 0, .5]],
+    },
+    tooth_p_mol: {
+      name: '乳臼齒', tip: '半透明乳臼齒：牙頸收縮、牙根張開，中間留位置給恆牙', middle: 2.7, square: 2.7, look: MILK,
+      icon: milkIcon('<path d="M6.6 12.4Q3 8 3.8 3.6 8 6 10.4 10.6H13.6Q16 6 20.2 3.6 21 8 17.4 12.4z"/><path d="M6.6 12.4Q12 11.2 17.4 12.4 20.6 14.6 19.4 18.4L16.4 20.4 12 18.6 7.6 20.4 4.6 18.4Q3.4 14.6 6.6 12.4z"/>'),
+      // 牙頸收縮得很明顯，頰側牙頸上方特別鼓
+      crown: [[-2.2, 1.2, 1.3, -1.3], [-1.4, 2.6, 2.5, -2.5], [-.4, 3.25, 3, -3], [.2, 3.3, 3.15, -3.05], [1.1, 4, 4.2, -3.75], [2.3, 4.4, 4.2, -3.9], [3.6, 4.3, 3.6, -3.6], [4.5, 3.85, 2.95, -3.1]],
+      carve: (x, y, k) => -k * .25 * hill(x, .7) * Math.min(1, Math.max(0, (y - 1.2) / 2)) * (Math.abs(k) > .5 ? 1 : 0),
+      top: (x, z) => 1.35 * bump(x, z, 2, 1.7, 1.25) + 1.2 * bump(x, z, -1.9, 1.7, 1.2) + 1.25 * bump(x, z, 1.9, -1.8, 1.3) + 1.05 * bump(x, z, -1.9, -1.8, 1.2) - .35 * hill(z, .4) * hill(x, 2.4) - .3 * hill(x, .4) * hill(z, 2.6),
+      roots: upper => (upper
+        ? [[1.8, 1.4, 1.15, 1.35, 9, .34, 1.5], [-1.8, 1.4, 1.1, 1.3, 8.5, .34, 1.4], [0, -1.4, 1.5, 1.3, 9.5, .4, 1.6]]
+        : [[1.85, 0, 1.15, 2.4, 9.5, .36, 1.6], [-1.85, 0, 1.15, 2.3, 9, .36, 1.5]]),
     },
   };
   function ring(w, d, square, cx, cz, height) {         // 一圈外形：square＝2 是橢圓，越大越方
@@ -765,24 +837,36 @@
       });
     });
   }
-  function toothShapes(type, upper) {
-    const { crown, top, square, roots } = TEETH[type], single = roots(upper).length === 1, steps = smoothSteps(crown, 16), end = steps[steps.length - 1];
-    const body = steps.map(([y, w, d, z]) => ring(w, d, square, 0, z, y));
-    [.92, .8, .65, .5, .35, .2, .08, .001].forEach(k => {                                    // 咬合面：往中間收，邊緣是圓的
-      const soft = Math.min(1, (1 - k) / .3);
-      body.push(ring(end[1] * k, end[2] * k, square, 0, end[3], (x, z) => end[0] + soft * top(x, z)));
+  function toothShapes(type, upper, side) {             // side：近心在 x 的正（1）或負（-1）那一邊
+    const { crown, carve, top, square, roots, slope } = TEETH[type], list = roots(upper), steps = smoothSteps(crown, 26), end = steps[steps.length - 1];
+    const face = side < 0 ? rows => loft(rows.map(r => r.map(([x, y, z]) => [-x, y, z]).reverse())) : loft;          // 左右相反：點的順序也要反過來，面才不會翻面
+    const slice = ([y, w, front, back, dx = 0]) => ring(w, (front - back) / 2, square, dx, (front + back) / 2, y);
+    const carved = row => {                             // 唇舌面的脊和凹陷
+      const [y, , front, back] = row, half = (front - back) / 2, soft = Math.max(0, Math.min(1, y));
+      return slice(row).map(([x, h, z]) => [x, h, z + soft * carve(x, y, (z - (front + back) / 2) / half)]);
+    };
+    const body = steps.map(carved), rim = body[body.length - 1], core = (end[2] + end[3]) / 2, tip = end[4] || 0;
+    [.96, .9, .82, .73, .64, .55, .46, .37, .28, .19, .1, .001].forEach(k => {                // 咬合面：往中間收，邊緣是圓的
+      const soft = Math.min(1, (1 - k) / (slope || .2)), ease = soft * soft * (3 - 2 * soft);
+      body.push(rim.map(([x, , z]) => {
+        const a = tip + (x - tip) * k, b = (z - core) * k;
+        return [a, end[0] + ease * top(a, b), core + b];
+      }));
     });
-    const rootRows = ([x, z, w, d, long, lean], from) => Array.from({ length: 15 }, (_, i) => {
-      const t = 1 - i / 14, k = Math.sqrt(Math.max(0, 1 - t ** 2.2)) * (1 - .25 * t) + .001;                         // 根尖是圓的
-      return ring(w * k, d * k, 2.1, x + Math.sign(x) * lean * long * t, z + Math.sign(z) * lean * long * t, from - long * t);
+    const rootRows = ([x, z, w, d, long, lean, bend], from) => Array.from({ length: 19 }, (_, i) => {
+      const t = 1 - (i / 18) ** 1.8, k = Math.sqrt(Math.max(0, 1 - t ** 2.6)) * (1 - .42 * t) + .001;                        // 往根尖變細，根尖是圓的
+      const out = lean * long * t, back = bend * t * t;
+      // 單根：根尖略偏遠心；多根：先張開，根尖再往內彎
+      const cx = list.length === 1 ? -back : x + Math.sign(x) * (out - back), cz = z + Math.sign(z) * (out - back);
+      return ring(w * k, d * k, 2.1, cx, cz, from - long * t);
     });
-    if (single) return [loft([...rootRows(roots(upper)[0], 0).slice(0, -1), ...body])];
+    if (list.length === 1) return [face([...rootRows(list[0], 0).slice(0, -1), ...body])];
     body.unshift(ring(.01, .01, square, 0, 0, crown[0][0]));
-    return [loft(body), ...roots(upper).map(q => loft(rootRows(q, -1)))];
+    return [face(body), ...list.map(q => face(rootRows(q, -.8)))];
   }
   // 清透的材質：輪廓邊緣比較深；closer：當作離鏡頭近一點，埋在模型裡的部分才看得到
-  function ghostSkin(opacity, closer, edge) {
-    const m = new THREE.MeshPhongMaterial({ color: GHOST.color, emissive: GHOST.glow, emissiveIntensity: .25, transparent: true, opacity, shininess: 80, depthWrite: false });
+  function ghostSkin(look, opacity, closer, edge) {
+    const m = new THREE.MeshPhongMaterial({ color: look.color, emissive: look.glow, emissiveIntensity: .25, transparent: true, opacity, shininess: 80, depthWrite: false });
     m.onBeforeCompile = s => {
       s.uniforms.edge = edge;
       s.uniforms.closer = { value: closer };
@@ -796,11 +880,13 @@
   function drawTooth(it) {
     if (it.node) free(it.node);
     it.node = new THREE.Group();
-    it.edge = { value: new THREE.Color(GHOST.edge) };
-    const shapes = toothShapes(it.type, it.up < 0);
+    const { look } = TEETH[it.type], right = new THREE.Vector3(0, 0, it.up).cross(new THREE.Vector3(it.out[0], it.out[1], 0));
+    const { mesial } = facing(readArch(it.arch), it.pos.toArray()), side = right.x * mesial[0] + right.y * mesial[1] < 0 ? -1 : 1;
+    it.edge = { value: new THREE.Color(look.edge) };
+    const shapes = toothShapes(it.type, it.up < 0, side);
     // 先畫在模型前面的部分，再淡淡地畫埋在模型裡的部分。每次都先記下深度，才不會看到牙齒內部的面
-    [[.48, 0, 1], [.2, THROUGH, 3]].forEach(([opacity, closer, turn]) => shapes.forEach(geo => {
-      const depthOnly = new THREE.Mesh(geo, ghostSkin(opacity, closer, it.edge)), skin = new THREE.Mesh(geo, ghostSkin(opacity, closer, it.edge));
+    [[look.solid, 0, 1], [look.buried, THROUGH, 3]].forEach(([opacity, closer, turn]) => shapes.forEach(geo => {
+      const depthOnly = new THREE.Mesh(geo, ghostSkin(look, opacity, closer, it.edge)), skin = new THREE.Mesh(geo, ghostSkin(look, opacity, closer, it.edge));
       depthOnly.material.colorWrite = false;
       depthOnly.material.depthWrite = true;
       depthOnly.renderOrder = turn;
@@ -876,7 +962,7 @@
     #msInk{position:absolute;left:0;top:0;width:100%;height:100%;z-index:5;pointer-events:none}
     #msBar .draw-bar{position:static;transform:none;max-width:100%}
     #msBar .ms-group{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:3px;border-radius:10px;background:rgba(255,255,255,.045)}
-    #btTool #msBar .ms-part{display:flex;flex-direction:column;align-items:center;gap:2px;width:68px;padding:5px 2px;font-size:12px;cursor:grab;touch-action:none}
+    #btTool #msBar .ms-part{display:flex;flex-direction:column;align-items:center;gap:2px;width:60px;padding:5px 0;font-size:11.5px;line-height:1.2;white-space:normal;cursor:grab;touch-action:none}
     #msBar .ms-part svg,#msGhost svg{width:28px;height:28px;fill:#d5dbe2;stroke:#20262d;stroke-width:1;stroke-linejoin:round;pointer-events:none}
     #msBar .ms-sep{width:1px;height:22px;background:rgba(255,255,255,.2);margin:0 4px}#msBar .ms-tip{color:#cfc6b6;font-size:12px}
     #msGhost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%) scale(1.5);opacity:.9}`;
@@ -887,7 +973,8 @@
     ['attach', 'turbo'],                                // 黏在牙齒上的樹脂
     ['tpa', 'nance', 'lha'],                            // 固定大臼齒
     ['mse', 'forsus'],                                  // 擴張上顎、下顎往前
-    ['tooth_inc', 'tooth_can', 'tooth_pre', 'tooth_mol'],                                    // 半透明牙齒
+    ['tooth_inc', 'tooth_can', 'tooth_pre', 'tooth_mol'],                                    // 半透明恆牙
+    ['tooth_p_inc', 'tooth_p_can', 'tooth_p_mol'],      // 半透明乳牙
   ];
   const partButton = k => `<button class="ms-part" data-part="${k}" title="${all[k].tip}">${svg(all[k].icon)}<span>${all[k].name}</span></button>`;
   function mount(env) {
@@ -1104,7 +1191,7 @@
     const cam = eye();
     items.forEach(it => {
       if (!it.node) return;
-      if (it.edge) it.edge.value.setHex(it === sel ? GHOST.chosen : GHOST.edge);
+      if (it.edge) it.edge.value.setHex(it === sel ? CHOSEN : TEETH[it.type].look.edge);
       it.node.visible = it.kind === 'band' ? it.ends.every(x => seen(archOf(x))) : it.kind === 'forsus' ? seen('upper') && seen('lower') : seen(it.arch);
       it.node.traverse(o => {
         if (o.userData.rim) o.material.color.setHex(it === sel ? 0xffd34d : 0x20262d);

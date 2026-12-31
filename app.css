@@ -375,6 +375,59 @@ body.drag .addzone{border-color:var(--on);background:#1e1a14}
   min-height: 1.6em;
   margin: 12px 0 0;
 }
+/* 下載報告的進度條 */
+#cloudBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 4px;
+}
+#cloudBar .track {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(217, 189, 124, .22);
+  border-radius: 999px;
+  background: #0c0b0a;
+}
+#cloudFill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8f7238, #d9bd7c 60%, #f4e3bd);
+  transition: width .2s ease-out;
+}
+#cloudPct {
+  min-width: 3.2em;
+  color: var(--on);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* 不知道檔案多大：一小段金色來回流動 */
+@keyframes cloudFlow {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+#cloudBar.flow #cloudFill {
+  width: 30%;
+  animation: cloudFlow 1.3s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  #cloudFill {
+    transition: none;
+  }
+  #cloudBar.flow #cloudFill {
+    width: 100%;
+    animation: none;
+    opacity: .5;
+  }
+}
 #cloudList {
   max-height: 46vh;
   margin: 0;

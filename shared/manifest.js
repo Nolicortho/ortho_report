@@ -22,11 +22,11 @@ window.SHARED_MODULES = [
   },
   {
     "file": "model_show_v4.js",
-    "v": "e6c66a81ad"
+    "v": "067a8c1720"
   },
   {
     "file": "bolton_tool_v16.js",
-    "v": "ef92242848"
+    "v": "24723afefe"
   },
   {
     "file": "vto_tool_v5.js",

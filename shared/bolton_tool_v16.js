@@ -1059,6 +1059,7 @@ async function fill(){const U=sums('upper'),L=sums('lower'),set=(id,v)=>{const e
     const a=document.getElementById('d_ov_oj'),b=document.getElementById('d_ov_ob');if(a){a.textContent=txt('oj');out.push('Overjet')}if(b){b.textContent=txt('ob');out.push('Overbite')}}}
   if(!out.length)return alert('還沒有可以填的結果，請先把點點好。'+(why.length?'\n\n'+why.join('\n'):''));
   if(why.length)alert('Space（SR−SA）沒有填：\n'+why.join('\n'));
+  if(typeof dxMilestone==='function')dxMilestone({bolton:true});                // 口掃模型處理完、有填進診斷頁：首頁的 Bolton 通知點點熄燈（矯正報告裡沒有這個函式，不會執行）
   const key=(typeof WS_P!=='undefined'&&WS_P)||'';let msg='';
   if(key)for(const arch of ['upper','lower']){const S=ST[arch];if(!TEETH[arch].every(t=>S.missing[t]||(S.pts[t+'m']&&S.pts[t+'d'])))continue;
     try{const r=await (await fetch('/api/bolton/learn?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},

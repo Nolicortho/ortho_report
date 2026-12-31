@@ -40,6 +40,15 @@
     I18N.set($('cloudMsg'), pair || '');
     $('cloudMsg').classList.toggle('err', !!bad);
   }
+  // 進度條。value：0～100；'flow'＝不知道檔案多大，只流動；null＝收起來、歸零
+  function progress(value, words) {
+    const bar = $('cloudBar'), fill = $('cloudFill'), flow = value === 'flow', known = typeof value === 'number';
+    bar.hidden = value === null;
+    bar.classList.toggle('flow', flow);
+    fill.style.width = known ? value + '%' : '';
+    $('cloudPct').textContent = words || (known ? Math.round(value) + '%' : '');
+  }
+  const wait = ms => new Promise(done => { setTimeout(done, ms); });
   function refresh() {                                 // 有沒有登入，看到的不一樣
     const on = !!token;
     $('cloudLogin').hidden = on;
@@ -54,6 +63,7 @@
     box.value = '';
     list.replaceChildren();
     tell('');
+    progress(null);
   }
   function open() {
     if (panel.open) return;
@@ -155,7 +165,7 @@
         throw new CloudError(EXPIRED);
       }
       if ((r.status === 429 || r.status >= 500) && turn < 3) {
-        await new Promise(done => { setTimeout(done, 500 * 2 ** turn); });
+        await wait(500 * 2 ** turn);
         if (signal.aborted) throw new DOMException('', 'AbortError');
         continue;
       }
@@ -183,7 +193,7 @@
     const r = await ask({
       q: [`(${folders.map(id => quote(id) + ' in parents').join(' or ')})`, 'trashed = false', ...words.map(w => 'name contains ' + quote(w))].join(' and '),
       orderBy: 'modifiedTime desc',
-      fields: 'nextPageToken,files(id,name,modifiedTime)',
+      fields: 'nextPageToken,files(id,name,modifiedTime,size)',
       pageSize: 100,
     });
     const found = r.files.filter(f => /\.nolic$/i.test(f.name) && words.every(w => who(f.name).includes(plain(w))));
@@ -233,35 +243,53 @@
     const mine = life;
     busy = true;
     list.querySelectorAll('button').forEach(b => { b.disabled = true; });
-    tell(['Opening…', '開啟中…']);
+    tell(['Downloading report…', '下載報告中…']);
+    progress(0);
     try {
       const r = await request(`${API}/${encodeURIComponent(f.id)}?alt=media`), parts = [];
-      const total = +r.headers.get('Content-Length') || 0;
+      const total = Number(f.size) || Number(r.headers.get('Content-Length')) || 0;       // 清單給的大小最可靠，下載時常常沒有 Content-Length
       let got = 0;
       for (const reader = r.body.getReader(); ;) {
         const part = await reader.read();
         if (part.done) break;
         parts.push(part.value);
         got += part.value.length;
-        const size = total ? Math.round(100 * got / total) + '%' : (got / 1048576).toFixed(1) + ' MB';
-        tell(['Opening… ' + size, '開啟中… ' + size]);
+        if (mine !== life) return;
+        if (total) {
+          const now = Math.min(85, got / total * 85);  // 下載佔前面 85%，後面留給解密
+          tell([`Downloading report… ${Math.round(now)}%`, `下載報告中 ${Math.round(now)}%`]);
+          progress(now);
+        } else {
+          const size = (got / 1048576).toFixed(1) + ' MB';
+          tell([`Downloading report… ${size}`, `下載報告中 ${size}`]);
+          progress('flow', size);
+        }
       }
       if (mine !== life) return;
       const file = new File(parts, f.name, { type: 'application/octet-stream' });
-      tell('');
-      await window.REPORT.load([file]);                // 成功時 app.js 會呼叫 lock()；失敗時會用 tell() 說原因
+      tell(['Decrypting & loading…', '解密與載入中…']);
+      progress(92);
+      const opened = await window.REPORT.load([file]);                                     // 成功時 app.js 會呼叫 lock()；失敗時會用 tell() 說原因
+      if (!opened && !$('cloudMsg').classList.contains('err')) tell('');                   // 在輸入密碼時按了取消
     } catch (e) {
       if (mine === life) show(e);
     } finally {
       busy = false;
+      if (mine === life) progress(null);               // 沒有打開（取消、出錯）。打開了的話由 lock() 收
       list.querySelectorAll('button').forEach(b => { b.disabled = false; });
     }
   }
 
   // ---------- 報告打開了：清掉搜尋、收起面板 ----------
-  function lock() {
-    close();
+  async function lock() {
+    const loading = busy && panel.open;
+    wipe();                                            // 搜尋的字和結果立刻清掉，不等進度條
     refresh();
+    if (loading) {
+      progress(100);
+      await wait(260);                                 // 讓進度條走到底再收起來
+    }
+    close();
   }
   // ---------- 登出並清除畫面 ----------
   function signOut() {
